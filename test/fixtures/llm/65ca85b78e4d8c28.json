@@ -1,0 +1,15 @@
+{
+  "request": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Reply with the word ready."
+      }
+    ],
+    "temperature": 0
+  },
+  "response": {
+    "content": "ready",
+    "model": "fixture"
+  }
+}

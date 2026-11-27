@@ -8,12 +8,12 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "start": "node --no-warnings=ExperimentalWarning src/server.ts",
+    "start": "node --env-file-if-exists=.env --no-warnings=ExperimentalWarning src/server.ts",
     "typecheck": "tsc --noEmit -p .",
-    "test": "node --no-warnings=ExperimentalWarning --test test/*.test.ts",
+    "test": "LLM_FIXTURES=1 node --no-warnings=ExperimentalWarning --test test/*.test.ts",
     "check": "npm run typecheck && npm run test",
-    "e2e": "playwright test",
-    "screenshot": "node --no-warnings=ExperimentalWarning e2e/screenshot.ts",
+    "e2e": "LLM_FIXTURES=1 playwright test",
+    "screenshot": "LLM_FIXTURES=1 node --no-warnings=ExperimentalWarning e2e/screenshot.ts",
     "factory": "node --no-warnings=ExperimentalWarning scripts/factory/cli.ts"
   },
   "devDependencies": {

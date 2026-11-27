@@ -10,7 +10,7 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${PORT}`, channel: process.env.PW_CHANNEL },
   webServer: {
     command: `node --no-warnings=ExperimentalWarning src/server.ts`,
-    env: { PORT: String(PORT), DB_PATH: ":memory:" },
+    env: { PORT: String(PORT), DB_PATH: ":memory:", LLM_FIXTURES: "1" },
     url: `http://localhost:${PORT}/api/papers`,
     reuseExistingServer: false,
   },
