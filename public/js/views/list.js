@@ -80,7 +80,13 @@ function renderRow(paper, route) {
     h(
       "div",
       { class: "paper-main" },
-      h("a", { class: "paper-title", href: paperHref(paper.id), "data-testid": "paper-title", text: paper.title }),
+      h("a", {
+        class: "paper-title",
+        href: paperHref(paper.id),
+        "data-testid": "paper-title",
+        dataset: { focusKey: `title:${paper.id}` },
+        text: paper.title,
+      }),
       h(
         "div",
         { class: "paper-sub" },
