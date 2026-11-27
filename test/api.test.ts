@@ -33,6 +33,22 @@ test("PATCH /api/papers/:id changes status", async () => {
   assert.equal(((await res.json()) as { status: string }).status, "reading");
 });
 
+test("PATCH to read sets read_at and PATCH away clears it", async () => {
+  const patch = (status: string) =>
+    fetch(`${base}/api/papers/1810.04805`, { method: "PATCH", body: JSON.stringify({ status }) }).then(
+      (r) => r.json() as Promise<{ status: string; read_at: string | null }>,
+    );
+  const read = await patch("read");
+  assert.equal(read.status, "read");
+  assert.ok(read.read_at);
+  assert.equal((await patch("to-read")).read_at, null);
+});
+
+test("papers include category, added_at and read_at", async () => {
+  const papers = (await (await fetch(`${base}/api/papers`)).json()) as Record<string, unknown>[];
+  for (const key of ["category", "added_at", "read_at"]) assert.ok(key in papers[0], `missing ${key}`);
+});
+
 test("PATCH rejects an invalid status", async () => {
   const res = await fetch(`${base}/api/papers/1706.03762`, {
     method: "PATCH",

@@ -41,6 +41,23 @@ test("updates a paper's status", () => {
   assert.equal(updated?.status, "read");
 });
 
+test("sets read_at when a paper becomes read and clears it otherwise", () => {
+  const db = openDb(":memory:");
+  const read = setStatus(db, "1706.03762", "read");
+  assert.ok(read?.read_at && !Number.isNaN(Date.parse(read.read_at)));
+  assert.equal(setStatus(db, "1706.03762", "reading")?.read_at, null);
+});
+
+test("keeps the original read_at when a read paper is marked read again", () => {
+  const db = openDb(":memory:");
+  db.prepare("UPDATE papers SET status = 'read', read_at = '2020-01-01T00:00:00.000Z' WHERE id = ?").run("1706.03762");
+  assert.equal(setStatus(db, "1706.03762", "read")?.read_at, "2020-01-01T00:00:00.000Z");
+});
+
+test("every paper has an added_at date", () => {
+  assert.ok(listPapers(openDb(":memory:")).every((p) => p.added_at && !Number.isNaN(Date.parse(p.added_at))));
+});
+
 test("returns undefined for an unknown paper", () => {
   assert.equal(setStatus(openDb(":memory:"), "nope", "read"), undefined);
 });

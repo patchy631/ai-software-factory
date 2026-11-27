@@ -12,6 +12,9 @@ export interface Paper {
   summary: string;
   tags: string[];
   status: Status;
+  category: string;
+  added_at: string | null;
+  read_at: string | null;
 }
 
 interface PaperRow {
@@ -22,6 +25,9 @@ interface PaperRow {
   summary: string;
   tags: string;
   status: Status;
+  category: string;
+  added_at: string | null;
+  read_at: string | null;
 }
 
 const SEED_PATH = new URL("../data/seed-papers.json", import.meta.url);
@@ -73,12 +79,16 @@ export function migrate(db: DatabaseSync): string[] {
 }
 
 function seed(db: DatabaseSync): void {
-  const papers = JSON.parse(readFileSync(SEED_PATH, "utf8")) as Omit<Paper, "status">[];
+  const papers = JSON.parse(readFileSync(SEED_PATH, "utf8")) as Pick<
+    Paper,
+    "id" | "title" | "authors" | "year" | "summary" | "tags"
+  >[];
   const insert = db.prepare(
-    "INSERT INTO papers (id, title, authors, year, summary, tags) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO papers (id, title, authors, year, summary, tags, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
   );
+  const now = new Date().toISOString();
   for (const p of papers) {
-    insert.run(p.id, p.title, p.authors, p.year, p.summary, JSON.stringify(p.tags));
+    insert.run(p.id, p.title, p.authors, p.year, p.summary, JSON.stringify(p.tags), now);
   }
 }
 
@@ -95,8 +105,31 @@ export function isStatus(value: unknown): value is Status {
   return typeof value === "string" && (STATUSES as readonly string[]).includes(value);
 }
 
+/**
+ * Changes a paper's status and keeps `read_at` in step with it.
+ *
+ * `read_at` is set when a paper becomes read, kept if it was already read,
+ * and cleared for any other status.
+ *
+ * Args:
+ *   db: The open database.
+ *   id: The paper's arXiv id.
+ *   status: The new status.
+ *
+ * Returns:
+ *   The updated paper, or undefined if no paper has that id.
+ */
 export function setStatus(db: DatabaseSync, id: string, status: Status): Paper | undefined {
-  db.prepare("UPDATE papers SET status = ? WHERE id = ?").run(status, id);
+  db.prepare(
+    `UPDATE papers
+     SET read_at = CASE
+           WHEN ?1 <> 'read' THEN NULL
+           WHEN status = 'read' AND read_at IS NOT NULL THEN read_at
+           ELSE ?2
+         END,
+         status = ?1
+     WHERE id = ?3`,
+  ).run(status, new Date().toISOString(), id);
   const row = db.prepare("SELECT * FROM papers WHERE id = ?").get(id) as PaperRow | undefined;
   return row ? toPaper(row) : undefined;
 }
