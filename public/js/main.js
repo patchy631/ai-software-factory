@@ -1,10 +1,11 @@
 import { fetchPapers } from "./api.js";
 import { h } from "./dom.js";
 import { icon } from "./icons.js";
-import { listHref, onRouteChange } from "./router.js";
+import { listHref, onRouteChange, paperHref } from "./router.js";
 import { state, subscribe, update } from "./state.js";
 import { detailTitle, renderDetail, renderDetailHeader } from "./views/detail.js";
 import { listTitle, renderList, renderListHeader } from "./views/list.js";
+import { renderReader, renderReaderHeader } from "./views/reader.js";
 import { renderSidebar } from "./views/sidebar.js";
 import { errorState, loadingDetail, loadingList } from "./views/states.js";
 
@@ -15,38 +16,44 @@ const narrow = window.matchMedia("(max-width: 899px)");
 
 // Where focus should go after the next render that can honor it (route changes).
 let pendingFocus = null;
-// True when the detail view was opened from inside the app, so Escape can use history.back().
+// Whether the detail view was opened from the list, and the reader from the detail
+// view, so Escape can use history.back() instead of adding a history entry.
 let openedFromList = false;
+let openedFromDetail = false;
+
+const HEADERS = { list: renderListHeader, paper: renderDetailHeader, reader: renderReaderHeader };
+const VIEW_CLASSES = { list: "view", paper: "view view-detail", reader: "view view-reader" };
 
 function render() {
   // Re-rendering replaces nodes; keep keyboard focus on the same control.
   const focusKey = pendingFocus ?? document.activeElement?.dataset?.focusKey;
-  const onPaper = state.route.name === "paper";
+  const { name } = state.route;
 
   renderSidebar(sidebar, state);
   renderDrawer();
   main.replaceChildren(
-    h(
-      "header",
-      { class: "main-header" },
-      sidebarToggle(),
-      onPaper ? renderDetailHeader(state) : renderListHeader(state),
-    ),
-    h("div", { class: onPaper ? "view view-detail" : "view" }, viewBody(onPaper)),
+    h("header", { class: "main-header" }, sidebarToggle(), HEADERS[name](state)),
+    h("div", { class: VIEW_CLASSES[name] }, viewBody(name)),
   );
-  document.title = `${onPaper ? detailTitle(state) : listTitle(state.route)} · Paper Tracker`;
+  document.title = `${pageTitle(name)} · Paper Tracker`;
 
   const target = focusKey && document.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
   if (target) {
-    target.focus({ preventScroll: focusKey === "detail-heading" });
+    target.focus({ preventScroll: focusKey === "detail-heading" || focusKey === "reader-heading" });
     if (focusKey === pendingFocus) pendingFocus = null;
   }
 }
 
-function viewBody(onPaper) {
+function viewBody(name) {
   if (state.load === "error") return errorState(load);
-  if (state.load === "loading") return onPaper ? loadingDetail() : loadingList();
-  return onPaper ? renderDetail(state) : renderList(state);
+  if (state.load === "loading") return name === "list" ? loadingList() : loadingDetail();
+  if (name === "reader") return renderReader(state);
+  return name === "paper" ? renderDetail(state) : renderList(state);
+}
+
+function pageTitle(name) {
+  if (name === "list") return listTitle(state.route);
+  return name === "reader" ? `${detailTitle(state)} (PDF)` : detailTitle(state);
 }
 
 // ---------- sidebar drawer (narrow screens) ----------
@@ -103,7 +110,14 @@ async function load() {
 
 onRouteChange((route) => {
   const previous = state.route;
-  if (route.name === "paper") {
+  if (route.name === "reader") {
+    openedFromDetail = previous.name === "paper" && previous.id === route.id;
+    pendingFocus = "reader-heading";
+    window.scrollTo(0, 0);
+  } else if (route.name === "paper" && previous.name === "reader" && previous.id === route.id) {
+    // Back from the reader: keep how the detail view was opened, and focus "Read it here".
+    pendingFocus = "read-here";
+  } else if (route.name === "paper") {
     openedFromList = previous.name === "list";
     pendingFocus = "detail-heading";
     window.scrollTo(0, 0);
@@ -120,6 +134,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || e.defaultPrevented) return;
   if (state.drawerOpen) {
     setDrawer(false, { returnFocus: true });
+  } else if (state.route.name === "reader") {
+    if (openedFromDetail) history.back();
+    else location.hash = paperHref(state.route.id);
   } else if (state.route.name === "paper") {
     if (openedFromList) history.back();
     else location.hash = listHref(state.lastList);
@@ -128,5 +145,6 @@ document.addEventListener("keydown", (e) => {
 
 subscribe(render);
 if (state.route.name === "paper") pendingFocus = "detail-heading";
+if (state.route.name === "reader") pendingFocus = "reader-heading";
 render();
 load();

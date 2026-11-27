@@ -633,6 +633,33 @@ a.chip-tag:hover {
   padding: var(--space-2) 0;
 }
 
+/* In-app reader */
+
+.view-reader {
+  max-width: none;
+  padding: 0;
+}
+
+.reader-back {
+  min-width: 0;
+  margin-left: calc(var(--space-2) * -1);
+  color: var(--text);
+}
+
+.reader-back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reader-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - var(--header-height));
+  height: calc(100dvh - var(--header-height));
+  border: 0;
+  background: var(--bg-sidebar);
+}
+
 /* Full-pane states: not found, empty, error */
 
 .state {
@@ -795,6 +822,15 @@ a.chip-tag:hover {
   .breadcrumb-sep,
   .breadcrumb-current {
     display: none;
+  }
+
+  /* Reader header: icon-only arXiv link; its accessible name stays. */
+  .main-header .arxiv-link span {
+    display: none;
+  }
+
+  .main-header .status-pill {
+    min-width: 0;
   }
 
   .detail-title {

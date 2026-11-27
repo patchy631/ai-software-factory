@@ -33,12 +33,15 @@ public/index.html      app shell (sidebar, main pane, toast region)
 public/css/            tokens.css (design tokens) -> base.css -> layout.css -> components.css
 public/js/main.js      boot, render loop, routing, focus, sidebar drawer
 public/js/             state.js (store + selectors), api.js, router.js, status.js, tags.js, icons.js, dom.js (h helper)
-public/js/views/       sidebar, list, detail, states, menu, status-menu, toast
+public/js/views/       sidebar, list, detail, reader, states, menu, status-menu, toast
+public/js/arxiv.js     arXiv abstract and PDF URLs
 test/                  node:test unit tests; test/fixtures/llm/ holds LLM fixtures
 e2e/                   Playwright specs, one per area; screenshot.ts
 ```
 
-Routes are hash based: `#/`, `#/to-read`, `#/reading`, `#/read`, each with optional `?tag=<name>`, and `#/paper/<arxiv-id>`.
+Routes are hash based: `#/`, `#/to-read`, `#/reading`, `#/read`, each with optional `?tag=<name>`, `#/paper/<arxiv-id>`, and `#/paper/<arxiv-id>/read` (the in-app reader, which embeds the arXiv PDF in an iframe).
+
+e2e tests that open the reader must answer arXiv requests with `page.route` (see `e2e/reader.spec.ts`) so they stay offline.
 
 ## Conventions
 

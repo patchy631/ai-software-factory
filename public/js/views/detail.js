@@ -1,6 +1,7 @@
+import { absUrl } from "../arxiv.js";
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
-import { VIEW_TITLES, listHref } from "../router.js";
+import { VIEW_TITLES, listHref, readerHref } from "../router.js";
 import { tagChip } from "./list.js";
 import { statusMenu } from "./status-menu.js";
 
@@ -47,7 +48,6 @@ export function renderDetail(state) {
   const paper = findPaper(state);
   if (!paper) return notFound(state);
 
-  const arxivUrl = `https://arxiv.org/abs/${paper.id}`;
   return h(
     "article",
     { class: "detail", "data-testid": "paper-detail", "aria-labelledby": "paper-heading" },
@@ -66,10 +66,11 @@ export function renderDetail(state) {
       statusMenu(paper),
       h(
         "a",
-        { class: "btn btn-outline", href: arxivUrl, target: "_blank", rel: "noopener noreferrer", "data-testid": "arxiv-link" },
-        h("span", { text: "Open on arXiv" }),
-        icon("external"),
+        { class: "btn btn-primary", href: readerHref(paper.id), "data-testid": "read-here", dataset: { focusKey: "read-here" } },
+        icon("book"),
+        h("span", { text: "Read it here" }),
       ),
+      arxivLink(paper),
     ),
     h(
       "section",
@@ -90,11 +91,27 @@ export function renderDetail(state) {
   );
 }
 
+export function arxivLink(paper) {
+  return h(
+    "a",
+    {
+      class: "btn btn-outline arxiv-link",
+      href: absUrl(paper.id),
+      target: "_blank",
+      rel: "noopener noreferrer",
+      "aria-label": "Open on arXiv (opens in a new tab)",
+      "data-testid": "arxiv-link",
+    },
+    h("span", { text: "Open on arXiv" }),
+    icon("external"),
+  );
+}
+
 function fact(label, value) {
   return h("div", { class: "detail-fact" }, h("dt", { text: label }), h("dd", {}, value));
 }
 
-function notFound(state) {
+export function notFound(state) {
   return h(
     "div",
     { class: "state", "data-testid": "not-found" },
