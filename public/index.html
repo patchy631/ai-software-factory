@@ -3,18 +3,40 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Paper Tracker</title>
-    <link rel="stylesheet" href="/styles.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Crect width='20' height='20' rx='5' fill='%234f52d9'/%3E%3Cpath d='M7 5.5h6v9.25l-3-2.1-3 2.1z' fill='white'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/layout.css" />
+    <link rel="stylesheet" href="/css/components.css" />
   </head>
   <body>
-    <header class="site-header">
-      <h1>Paper Tracker</h1>
-      <p class="subtitle">A reading list for AI papers</p>
-      <p class="counts" data-testid="counts"></p>
-    </header>
-    <main>
-      <ul class="paper-list" data-testid="paper-list"></ul>
-    </main>
-    <script type="module" src="/app.js"></script>
+    <div class="app">
+      <aside class="sidebar" id="sidebar" data-testid="sidebar" aria-label="Library and tags">
+        <div class="brand">
+          <svg class="brand-mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <rect class="tile" width="20" height="20" rx="5" />
+            <path class="glyph" d="M7 5.5h6v9.25l-3-2.1-3 2.1z" />
+          </svg>
+          <span>Paper Tracker</span>
+        </div>
+        <nav aria-labelledby="library-heading">
+          <h2 class="nav-group-title" id="library-heading">Library</h2>
+          <ul class="nav-list" data-region="library"></ul>
+        </nav>
+        <nav aria-labelledby="tags-heading">
+          <h2 class="nav-group-title" id="tags-heading">Tags</h2>
+          <ul class="nav-list" data-region="tags"></ul>
+        </nav>
+        <div class="sidebar-footer" data-region="footer"></div>
+      </aside>
+      <main class="main" id="main" data-testid="main"></main>
+    </div>
+    <div class="toast-region" data-testid="toasts" role="status" aria-live="polite"></div>
+    <script type="module" src="/js/main.js"></script>
   </body>
 </html>
