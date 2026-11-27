@@ -76,6 +76,8 @@
   --shadow-popover: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 24px rgb(0 0 0 / 0.1);
   --shadow-toast: 0 2px 4px rgb(0 0 0 / 0.08), 0 12px 32px rgb(0 0 0 / 0.16);
   --scrim: rgb(20 20 18 / 0.28);
+  --toast-bg: #1f1f1d;
+  --toast-text: #f4f4f2;
 
   /* Tag colors: each tag picks a hue; these set how hues render in this theme. */
   --tag-bg-s: 70%;
@@ -115,6 +117,8 @@
     --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.04), 0 8px 28px rgb(0 0 0 / 0.5);
     --shadow-toast: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 32px rgb(0 0 0 / 0.55);
     --scrim: rgb(0 0 0 / 0.5);
+    --toast-bg: #2a2a30;
+    --toast-text: #ededef;
 
     --tag-bg-s: 32%;
     --tag-bg-l: 19%;

@@ -57,4 +57,25 @@ export function renderSidebar(root, state) {
       );
     }),
   );
+
+  root.querySelector("[data-region=footer]").replaceChildren(ready ? progress(papers, counts) : "");
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+function progress(papers, counts) {
+  const since = Date.now() - WEEK_MS;
+  const thisWeek = papers.filter((p) => p.read_at && Date.parse(p.read_at) >= since).length;
+  return h(
+    "section",
+    { class: "progress", "data-testid": "reading-progress", "aria-labelledby": "progress-heading" },
+    h(
+      "div",
+      { class: "progress-head" },
+      h("h2", { class: "progress-title", id: "progress-heading", text: "Progress" }),
+      h("span", { class: "progress-total num", "data-testid": "read-total" }, h("strong", { text: String(counts.read) }), ` of ${counts.all} read`),
+    ),
+    h("progress", { class: "progress-bar", max: String(counts.all), value: String(counts.read), "aria-label": "Papers read" }),
+    h("p", { class: "progress-week num", "data-testid": "read-this-week", text: `${thisWeek} read in the last 7 days` }),
+  );
 }

@@ -1,10 +1,10 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
-import { VIEW_TITLES, paperHref } from "../router.js";
+import { VIEW_TITLES, listHref, paperHref } from "../router.js";
 import { SORTS, setSort, visiblePapers } from "../state.js";
-import { STATUS_LABELS, statusIcon } from "../status.js";
 import { tagColorClass } from "../tags.js";
 import { menuButton } from "./menu.js";
+import { statusMenu } from "./status-menu.js";
 
 export function listTitle(route) {
   return VIEW_TITLES[route.view];
@@ -23,6 +23,7 @@ export function renderListHeader(state) {
         ? h("span", { class: "header-count", "data-testid": "paper-count", text: plural(count, "paper") })
         : null,
     ),
+    route.tag ? activeFilter(route) : null,
     h("div", { class: "main-header-spacer" }),
     menuButton({
       label: `Sort papers, currently ${sortLabel}`,
@@ -37,12 +38,42 @@ export function renderListHeader(state) {
   ];
 }
 
-export function renderList(state) {
-  const papers = visiblePapers(state, state.route);
-  return h("ul", { class: "paper-list", "data-testid": "paper-list", "aria-label": "Papers" }, papers.map(renderRow));
+function activeFilter(route) {
+  return h(
+    "a",
+    {
+      class: `filter-chip ${tagColorClass(route.tag)}`,
+      href: listHref({ view: route.view, tag: null }),
+      "aria-label": `Remove filter: ${route.tag}`,
+      "data-testid": "active-filter",
+      dataset: { focusKey: "active-filter" },
+    },
+    h("span", { class: "tag-dot", "aria-hidden": "true" }),
+    h("span", { text: route.tag }),
+    icon("x"),
+  );
 }
 
-function renderRow(paper) {
+export function renderList(state) {
+  const papers = visiblePapers(state, state.route);
+  return h(
+    "ul",
+    { class: "paper-list", "data-testid": "paper-list", "aria-label": "Papers" },
+    papers.map((paper) => renderRow(paper, state.route)),
+  );
+}
+
+export function tagChip(tag, route) {
+  return h("a", {
+    class: `chip chip-tag ${tagColorClass(tag)}`,
+    href: listHref({ view: route.view, tag }),
+    "aria-label": `Show papers tagged ${tag}`,
+    "data-testid": "tag-chip",
+    text: tag,
+  });
+}
+
+function renderRow(paper, route) {
   return h(
     "li",
     { class: "paper-row", "data-testid": "paper", dataset: { id: paper.id } },
@@ -64,14 +95,14 @@ function renderRow(paper) {
         h(
           "div",
           { class: "paper-tags" },
-          paper.tags.map((tag) => h("span", { class: `chip chip-tag ${tagColorClass(tag)}`, "data-testid": "tag-chip", text: tag })),
+          paper.tags.map((tag) => tagChip(tag, route)),
         ),
       ),
     ),
     h(
       "div",
       { class: "paper-side" },
-      h("span", { class: "status-pill", "data-testid": "status-pill" }, statusIcon(paper.status), h("span", { text: STATUS_LABELS[paper.status] })),
+      statusMenu(paper),
     ),
   );
 }
