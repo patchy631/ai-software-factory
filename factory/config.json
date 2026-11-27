@@ -1,0 +1,20 @@
+{
+  "defaultBranch": "main",
+  "maxParallel": 3,
+  "maxRounds": 2,
+  "commands": {
+    "setup": "npm ci --prefer-offline --no-audit --no-fund",
+    "check": "npm run check",
+    "e2e": "npm run e2e",
+    "screenshot": "npm run screenshot -- --out {out}"
+  },
+  "alwaysEscalate": [
+    ".claude/",
+    "factory/",
+    "scripts/factory/",
+    "package.json",
+    "package-lock.json",
+    "src/db.ts"
+  ],
+  "maxDiffLines": 400
+}

@@ -1,0 +1,16 @@
+node_modules
+data/*.db
+data/*.db-*
+test-results/
+playwright-report/
+
+# Claude Code creates one checkout per parallel agent here
+.claude/worktrees/
+.claude/settings.local.json
+
+# Per-worktree gate counter written by the builder hook
+.factory/
+
+# Screenshots the evaluator takes are evidence for review, not source
+factory/evidence/*
+!factory/evidence/.gitkeep
