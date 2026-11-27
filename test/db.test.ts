@@ -25,9 +25,18 @@ test("does not reapply migrations when a database is reopened", () => {
 test("seeds papers on first open", () => {
   const db = openDb(":memory:");
   const papers = listPapers(db);
-  assert.ok(papers.length >= 10);
-  assert.ok(papers.every((p) => p.status === "to-read"));
+  assert.ok(papers.length >= 40);
   assert.ok(papers.every((p) => Array.isArray(p.tags) && p.tags.length > 0));
+  assert.ok(papers.every((p) => /^[a-z-]+\.[A-Z]{2}$/.test(p.category)));
+});
+
+test("seeds some papers as reading or read, with read dates only on read papers", () => {
+  const papers = listPapers(openDb(":memory:"));
+  const started = papers.filter((p) => p.status !== "to-read");
+  assert.ok(started.length >= 10);
+  assert.ok(papers.every((p) => (p.status === "read") === (p.read_at !== null)));
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  assert.ok(papers.some((p) => p.read_at && Date.parse(p.read_at) > weekAgo));
 });
 
 test("lists newest papers first", () => {

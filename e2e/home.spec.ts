@@ -9,7 +9,7 @@ test("shows the seeded reading list", async ({ page }) => {
 
 test("changing a status updates the counter", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("counts")).toContainText("0 read");
-  await page.getByLabel("Status for Attention Is All You Need").selectOption("read");
-  await expect(page.getByTestId("counts")).toContainText("1 read");
+  await expect(page.getByTestId("counts")).toContainText("10 read");
+  await page.getByLabel("Status for Training Compute-Optimal Large Language Models").selectOption("read");
+  await expect(page.getByTestId("counts")).toContainText("11 read");
 });

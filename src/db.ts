@@ -78,18 +78,31 @@ export function migrate(db: DatabaseSync): string[] {
   return pending;
 }
 
+// Seed dates are stored as days before "now" so a fresh database always
+// looks recently used, whenever it is created.
+interface SeedPaper extends Pick<Paper, "id" | "title" | "authors" | "year" | "summary" | "tags" | "category"> {
+  status?: Status;
+  added_days_ago: number;
+  read_days_ago?: number;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 function seed(db: DatabaseSync): void {
-  const papers = JSON.parse(readFileSync(SEED_PATH, "utf8")) as Pick<
-    Paper,
-    "id" | "title" | "authors" | "year" | "summary" | "tags"
-  >[];
+  const papers = JSON.parse(readFileSync(SEED_PATH, "utf8")) as SeedPaper[];
   const insert = db.prepare(
-    "INSERT INTO papers (id, title, authors, year, summary, tags, added_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    `INSERT INTO papers (id, title, authors, year, summary, tags, status, category, added_at, read_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
-  const now = new Date().toISOString();
-  for (const p of papers) {
-    insert.run(p.id, p.title, p.authors, p.year, p.summary, JSON.stringify(p.tags), now);
-  }
+  const now = Date.now();
+  papers.forEach((p, i) => {
+    const status = p.status ?? "to-read";
+    // Offset by the file position so papers added on the same day keep a stable order.
+    const addedAt = new Date(now - p.added_days_ago * DAY_MS - i * 60_000).toISOString();
+    const readAt =
+      status === "read" ? new Date(now - (p.read_days_ago ?? p.added_days_ago) * DAY_MS).toISOString() : null;
+    insert.run(p.id, p.title, p.authors, p.year, p.summary, JSON.stringify(p.tags), status, p.category, addedAt, readAt);
+  });
 }
 
 function toPaper(row: PaperRow): Paper {

@@ -5,7 +5,14 @@
     "authors": "Vaswani et al.",
     "year": 2017,
     "summary": "Replaces recurrence with self-attention and introduces the Transformer architecture.",
-    "tags": ["transformers", "nlp"]
+    "tags": [
+      "transformers",
+      "nlp"
+    ],
+    "category": "cs.CL",
+    "status": "read",
+    "added_days_ago": 41,
+    "read_days_ago": 30
   },
   {
     "id": "1810.04805",
@@ -13,7 +20,14 @@
     "authors": "Devlin et al.",
     "year": 2018,
     "summary": "Pre-trains a bidirectional encoder with masked language modeling, then fine-tunes it per task.",
-    "tags": ["nlp", "pretraining"]
+    "tags": [
+      "nlp",
+      "pretraining"
+    ],
+    "category": "cs.CL",
+    "status": "read",
+    "added_days_ago": 41,
+    "read_days_ago": 25
   },
   {
     "id": "2005.14165",
@@ -21,7 +35,14 @@
     "authors": "Brown et al.",
     "year": 2020,
     "summary": "Shows that a large enough language model can do new tasks from a few examples in the prompt.",
-    "tags": ["llm", "scaling"]
+    "tags": [
+      "llm",
+      "scaling"
+    ],
+    "category": "cs.CL",
+    "status": "read",
+    "added_days_ago": 40,
+    "read_days_ago": 20
   },
   {
     "id": "2001.08361",
@@ -29,7 +50,13 @@
     "authors": "Kaplan et al.",
     "year": 2020,
     "summary": "Measures how loss falls as a power law in model size, data, and compute.",
-    "tags": ["scaling"]
+    "tags": [
+      "scaling"
+    ],
+    "category": "cs.LG",
+    "status": "read",
+    "added_days_ago": 39,
+    "read_days_ago": 15
   },
   {
     "id": "2203.15556",
@@ -37,7 +64,13 @@
     "authors": "Hoffmann et al.",
     "year": 2022,
     "summary": "Argues models were undertrained and that parameters and tokens should grow together.",
-    "tags": ["scaling", "llm"]
+    "tags": [
+      "scaling",
+      "llm"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 39
   },
   {
     "id": "2106.09685",
@@ -45,7 +78,13 @@
     "authors": "Hu et al.",
     "year": 2021,
     "summary": "Freezes the base weights and trains small low-rank update matrices instead.",
-    "tags": ["fine-tuning"]
+    "tags": [
+      "fine-tuning"
+    ],
+    "category": "cs.CL",
+    "status": "read",
+    "added_days_ago": 36,
+    "read_days_ago": 12
   },
   {
     "id": "2305.14314",
@@ -53,7 +92,13 @@
     "authors": "Dettmers et al.",
     "year": 2023,
     "summary": "Fine-tunes LoRA adapters on top of a 4-bit quantized base model.",
-    "tags": ["fine-tuning", "quantization"]
+    "tags": [
+      "fine-tuning",
+      "quantization"
+    ],
+    "category": "cs.LG",
+    "status": "reading",
+    "added_days_ago": 36
   },
   {
     "id": "2205.14135",
@@ -61,7 +106,14 @@
     "authors": "Dao et al.",
     "year": 2022,
     "summary": "Computes exact attention in tiles that fit in on-chip memory to cut memory traffic.",
-    "tags": ["inference", "systems"]
+    "tags": [
+      "inference",
+      "systems"
+    ],
+    "category": "cs.LG",
+    "status": "read",
+    "added_days_ago": 33,
+    "read_days_ago": 6
   },
   {
     "id": "2309.06180",
@@ -69,7 +121,13 @@
     "authors": "Kwon et al.",
     "year": 2023,
     "summary": "Stores the KV cache in fixed-size pages so a serving engine can pack more requests.",
-    "tags": ["inference", "systems"]
+    "tags": [
+      "inference",
+      "systems"
+    ],
+    "category": "cs.LG",
+    "status": "reading",
+    "added_days_ago": 33
   },
   {
     "id": "2211.17192",
@@ -77,7 +135,12 @@
     "authors": "Leviathan et al.",
     "year": 2022,
     "summary": "A small draft model proposes tokens and the large model verifies them in one pass.",
-    "tags": ["inference"]
+    "tags": [
+      "inference"
+    ],
+    "category": "cs.LG",
+    "status": "to-read",
+    "added_days_ago": 30
   },
   {
     "id": "2005.11401",
@@ -85,7 +148,14 @@
     "authors": "Lewis et al.",
     "year": 2020,
     "summary": "Pairs a generator with a retriever so answers can draw on documents outside the weights.",
-    "tags": ["retrieval", "nlp"]
+    "tags": [
+      "retrieval",
+      "nlp"
+    ],
+    "category": "cs.CL",
+    "status": "read",
+    "added_days_ago": 28,
+    "read_days_ago": 4
   },
   {
     "id": "2210.03629",
@@ -93,7 +163,14 @@
     "authors": "Yao et al.",
     "year": 2022,
     "summary": "Interleaves reasoning traces with tool actions so the model can plan and look things up.",
-    "tags": ["agents", "reasoning"]
+    "tags": [
+      "agents",
+      "reasoning"
+    ],
+    "category": "cs.CL",
+    "status": "read",
+    "added_days_ago": 27,
+    "read_days_ago": 2
   },
   {
     "id": "2302.04761",
@@ -101,7 +178,12 @@
     "authors": "Schick et al.",
     "year": 2023,
     "summary": "Trains a model to decide when to call APIs by keeping the calls that improve its predictions.",
-    "tags": ["agents"]
+    "tags": [
+      "agents"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 27
   },
   {
     "id": "2201.11903",
@@ -109,7 +191,14 @@
     "authors": "Wei et al.",
     "year": 2022,
     "summary": "Prompting with worked intermediate steps improves multi-step reasoning in large models.",
-    "tags": ["reasoning", "llm"]
+    "tags": [
+      "reasoning",
+      "llm"
+    ],
+    "category": "cs.CL",
+    "status": "read",
+    "added_days_ago": 25,
+    "read_days_ago": 9
   },
   {
     "id": "2203.02155",
@@ -117,7 +206,13 @@
     "authors": "Ouyang et al.",
     "year": 2022,
     "summary": "Fine-tunes a model on human demonstrations and preference rankings to follow instructions.",
-    "tags": ["alignment", "rlhf"]
+    "tags": [
+      "alignment",
+      "rlhf"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 24
   },
   {
     "id": "2305.18290",
@@ -125,7 +220,12 @@
     "authors": "Rafailov et al.",
     "year": 2023,
     "summary": "Optimizes directly on preference pairs without training a separate reward model.",
-    "tags": ["alignment"]
+    "tags": [
+      "alignment"
+    ],
+    "category": "cs.LG",
+    "status": "reading",
+    "added_days_ago": 22
   },
   {
     "id": "1512.03385",
@@ -133,7 +233,12 @@
     "authors": "He et al.",
     "year": 2015,
     "summary": "Adds skip connections so very deep networks can be trained without degrading.",
-    "tags": ["vision"]
+    "tags": [
+      "vision"
+    ],
+    "category": "cs.CV",
+    "status": "to-read",
+    "added_days_ago": 21
   },
   {
     "id": "2010.11929",
@@ -141,6 +246,311 @@
     "authors": "Dosovitskiy et al.",
     "year": 2020,
     "summary": "Splits an image into patches and feeds them to a plain Transformer encoder.",
-    "tags": ["vision", "transformers"]
+    "tags": [
+      "vision",
+      "transformers"
+    ],
+    "category": "cs.CV",
+    "status": "to-read",
+    "added_days_ago": 21
+  },
+  {
+    "id": "2302.13971",
+    "title": "LLaMA: Open and Efficient Foundation Language Models",
+    "authors": "Touvron et al.",
+    "year": 2023,
+    "summary": "Trains a family of models on public data only and shows a 13B model can beat much larger closed ones.",
+    "tags": [
+      "llm",
+      "pretraining"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 19
+  },
+  {
+    "id": "2307.09288",
+    "title": "Llama 2: Open Foundation and Fine-Tuned Chat Models",
+    "authors": "Touvron et al.",
+    "year": 2023,
+    "summary": "Releases open base and chat models and documents the fine-tuning and safety work behind the chat versions.",
+    "tags": [
+      "llm",
+      "alignment"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 18
+  },
+  {
+    "id": "2310.06825",
+    "title": "Mistral 7B",
+    "authors": "Jiang et al.",
+    "year": 2023,
+    "summary": "Gets more out of a 7B model with grouped-query and sliding-window attention.",
+    "tags": [
+      "llm",
+      "inference"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 17
+  },
+  {
+    "id": "2312.00752",
+    "title": "Mamba: Linear-Time Sequence Modeling with Selective State Spaces",
+    "authors": "Gu and Dao",
+    "year": 2023,
+    "summary": "Lets a state space model choose what to keep based on the input, matching Transformers while scaling linearly with length.",
+    "tags": [
+      "architecture"
+    ],
+    "category": "cs.LG",
+    "status": "reading",
+    "added_days_ago": 15
+  },
+  {
+    "id": "2305.13245",
+    "title": "GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints",
+    "authors": "Ainslie et al.",
+    "year": 2023,
+    "summary": "Shares key and value heads across groups of query heads to cut decoding memory with little loss in quality.",
+    "tags": [
+      "inference",
+      "transformers"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 14
+  },
+  {
+    "id": "2307.08691",
+    "title": "FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning",
+    "authors": "Dao",
+    "year": 2023,
+    "summary": "Reworks how attention is split across GPU threads to roughly double the speed of the first FlashAttention.",
+    "tags": [
+      "inference",
+      "systems"
+    ],
+    "category": "cs.LG",
+    "status": "read",
+    "added_days_ago": 13,
+    "read_days_ago": 1
+  },
+  {
+    "id": "2210.17323",
+    "title": "GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers",
+    "authors": "Frantar et al.",
+    "year": 2022,
+    "summary": "Quantizes large models to 3 or 4 bits in one pass using approximate second-order information.",
+    "tags": [
+      "quantization",
+      "inference"
+    ],
+    "category": "cs.LG",
+    "status": "to-read",
+    "added_days_ago": 12
+  },
+  {
+    "id": "2309.17453",
+    "title": "Efficient Streaming Language Models with Attention Sinks",
+    "authors": "Xiao et al.",
+    "year": 2023,
+    "summary": "Keeps the first few tokens in the cache as attention sinks so a model can run on very long streams without retraining.",
+    "tags": [
+      "inference"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 11
+  },
+  {
+    "id": "2303.11366",
+    "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+    "authors": "Shinn et al.",
+    "year": 2023,
+    "summary": "Has an agent write a short reflection after each failed attempt and read it before the next one.",
+    "tags": [
+      "agents"
+    ],
+    "category": "cs.AI",
+    "status": "to-read",
+    "added_days_ago": 10
+  },
+  {
+    "id": "2305.10601",
+    "title": "Tree of Thoughts: Deliberate Problem Solving with Large Language Models",
+    "authors": "Yao et al.",
+    "year": 2023,
+    "summary": "Explores several reasoning paths as a search tree and lets the model evaluate and backtrack between them.",
+    "tags": [
+      "reasoning",
+      "agents"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 9
+  },
+  {
+    "id": "2310.06770",
+    "title": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?",
+    "authors": "Jimenez et al.",
+    "year": 2023,
+    "summary": "Builds a benchmark from real GitHub issues where a model must produce a patch that passes the project's tests.",
+    "tags": [
+      "agents",
+      "evaluation"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 8
+  },
+  {
+    "id": "2004.04906",
+    "title": "Dense Passage Retrieval for Open-Domain Question Answering",
+    "authors": "Karpukhin et al.",
+    "year": 2020,
+    "summary": "Trains a dual encoder for retrieval that beats BM25 on open-domain question answering.",
+    "tags": [
+      "retrieval"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 7
+  },
+  {
+    "id": "2004.12832",
+    "title": "ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT",
+    "authors": "Khattab and Zaharia",
+    "year": 2020,
+    "summary": "Encodes queries and passages separately per token and matches them late, keeping BERT quality at much lower cost.",
+    "tags": [
+      "retrieval"
+    ],
+    "category": "cs.IR",
+    "status": "to-read",
+    "added_days_ago": 6
+  },
+  {
+    "id": "2310.11511",
+    "title": "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection",
+    "authors": "Asai et al.",
+    "year": 2023,
+    "summary": "Trains a model to decide when to retrieve and to grade its own output with special reflection tokens.",
+    "tags": [
+      "retrieval"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 5
+  },
+  {
+    "id": "2212.10560",
+    "title": "Self-Instruct: Aligning Language Models with Self-Generated Instructions",
+    "authors": "Wang et al.",
+    "year": 2022,
+    "summary": "Uses a model to write its own instruction-tuning data, starting from a small set of seed tasks.",
+    "tags": [
+      "fine-tuning"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 4
+  },
+  {
+    "id": "2305.11206",
+    "title": "LIMA: Less Is More for Alignment",
+    "authors": "Zhou et al.",
+    "year": 2023,
+    "summary": "Fine-tunes on only 1,000 carefully chosen examples and argues most knowledge comes from pretraining.",
+    "tags": [
+      "fine-tuning",
+      "alignment"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 4
+  },
+  {
+    "id": "2212.08073",
+    "title": "Constitutional AI: Harmlessness from AI Feedback",
+    "authors": "Bai et al.",
+    "year": 2022,
+    "summary": "Replaces human harm labels with a written set of principles that the model uses to critique and revise its answers.",
+    "tags": [
+      "alignment"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 3
+  },
+  {
+    "id": "2306.05685",
+    "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+    "authors": "Zheng et al.",
+    "year": 2023,
+    "summary": "Tests how well a strong model agrees with human preferences when it grades chat answers.",
+    "tags": [
+      "evaluation"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 2
+  },
+  {
+    "id": "2103.00020",
+    "title": "Learning Transferable Visual Models From Natural Language Supervision",
+    "authors": "Radford et al.",
+    "year": 2021,
+    "summary": "Trains image and text encoders together on web captions, which gives zero-shot image classification (CLIP).",
+    "tags": [
+      "vision",
+      "multimodal"
+    ],
+    "category": "cs.CV",
+    "status": "to-read",
+    "added_days_ago": 2
+  },
+  {
+    "id": "2006.11239",
+    "title": "Denoising Diffusion Probabilistic Models",
+    "authors": "Ho et al.",
+    "year": 2020,
+    "summary": "Generates images by learning to reverse a gradual noising process, step by step.",
+    "tags": [
+      "vision"
+    ],
+    "category": "cs.LG",
+    "status": "to-read",
+    "added_days_ago": 1
+  },
+  {
+    "id": "2304.08485",
+    "title": "Visual Instruction Tuning",
+    "authors": "Liu et al.",
+    "year": 2023,
+    "summary": "Connects a vision encoder to a language model and tunes it on generated image-instruction data (LLaVA).",
+    "tags": [
+      "multimodal",
+      "fine-tuning"
+    ],
+    "category": "cs.CV",
+    "status": "to-read",
+    "added_days_ago": 0
+  },
+  {
+    "id": "2501.12948",
+    "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+    "authors": "DeepSeek-AI",
+    "year": 2025,
+    "summary": "Shows that reinforcement learning on verifiable tasks can teach a model long step-by-step reasoning.",
+    "tags": [
+      "reasoning",
+      "llm"
+    ],
+    "category": "cs.CL",
+    "status": "to-read",
+    "added_days_ago": 0
   }
 ]
