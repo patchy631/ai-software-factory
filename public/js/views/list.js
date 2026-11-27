@@ -4,6 +4,7 @@ import { VIEW_TITLES, listHref, paperHref } from "../router.js";
 import { SORTS, setSort, visiblePapers } from "../state.js";
 import { tagColorClass } from "../tags.js";
 import { menuButton } from "./menu.js";
+import { emptyState } from "./states.js";
 import { statusMenu } from "./status-menu.js";
 
 export function listTitle(route) {
@@ -56,6 +57,7 @@ function activeFilter(route) {
 
 export function renderList(state) {
   const papers = visiblePapers(state, state.route);
+  if (papers.length === 0) return emptyState(state.route);
   return h(
     "ul",
     { class: "paper-list", "data-testid": "paper-list", "aria-label": "Papers" },

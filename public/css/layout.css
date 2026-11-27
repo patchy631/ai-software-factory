@@ -95,3 +95,67 @@
   max-width: var(--content-width);
   padding: var(--space-2) var(--space-4) var(--space-12);
 }
+
+.main-header .sidebar-toggle,
+.scrim {
+  display: none;
+}
+
+/* Narrow screens: the sidebar becomes a drawer behind a menu button. */
+@media (max-width: 899px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    background: var(--bg);
+  }
+
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 60;
+    width: min(280px, 86vw);
+    height: 100%;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 200ms var(--ease), visibility 0s linear 200ms;
+  }
+
+  .drawer-open .sidebar {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--shadow-popover);
+    transition: transform 200ms var(--ease);
+  }
+
+  .scrim:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: var(--scrim);
+    animation: fade-in 160ms var(--ease);
+  }
+
+  .main-header .sidebar-toggle {
+    display: inline-flex;
+    margin-left: calc(var(--space-2) * -1);
+  }
+
+  .main-header {
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+  }
+
+  .view {
+    padding: var(--space-1) var(--space-2) var(--space-12);
+  }
+
+  .view-detail {
+    padding: var(--space-6) var(--space-4) var(--space-12);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

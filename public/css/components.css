@@ -655,6 +655,11 @@ a.chip-tag:hover {
   color: var(--text-muted);
 }
 
+.state-icon-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
 .state-title {
   font-size: var(--text-lg);
   font-weight: var(--weight-semibold);
@@ -664,4 +669,139 @@ a.chip-tag:hover {
   margin-bottom: var(--space-3);
   color: var(--text-muted);
   line-height: var(--leading);
+}
+
+/* Loading skeletons */
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--bg-skeleton);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--row-height);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+}
+
+.skeleton-row + .skeleton-row {
+  box-shadow: 0 -1px 0 var(--border-subtle);
+}
+
+.skeleton-lines {
+  display: grid;
+  gap: 8px;
+}
+
+.skeleton-title {
+  height: 12px;
+  width: 58%;
+}
+
+.skeleton-title.w1 {
+  width: 72%;
+}
+
+.skeleton-title.w2 {
+  width: 44%;
+}
+
+.skeleton-meta {
+  height: 9px;
+  width: 30%;
+}
+
+.skeleton-pill {
+  width: 106px;
+  height: 26px;
+  border-radius: var(--radius-full);
+}
+
+.skeleton-detail {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.skeleton-heading {
+  height: 26px;
+  width: 80%;
+}
+
+.skeleton-block {
+  height: 72px;
+  margin-top: var(--space-6);
+}
+
+@keyframes shimmer {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
+/* Narrow screens */
+
+@media (max-width: 899px) {
+  .paper-row {
+    align-items: start;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-2);
+  }
+
+  .paper-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  .paper-sub {
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .paper-tags {
+    flex-wrap: wrap;
+  }
+
+  /* Icon-only pill; the status name stays in the accessible label. */
+  .paper-row .status-pill {
+    min-width: 0;
+    padding: 0 6px;
+  }
+
+  .paper-row .status-pill > span {
+    display: none;
+  }
+
+  .paper-row .status-pill .chevron {
+    margin-left: 0;
+  }
+
+  [data-testid="sort-menu"] > span {
+    display: none;
+  }
+
+  .breadcrumb-sep,
+  .breadcrumb-current {
+    display: none;
+  }
+
+  .detail-title {
+    font-size: var(--text-xl);
+  }
+
+  .detail-facts {
+    grid-template-columns: 96px minmax(0, 1fr);
+  }
 }

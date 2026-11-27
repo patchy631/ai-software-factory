@@ -15,6 +15,7 @@ export const state = {
   error: null,
   papers: [],
   sort: readSort(),
+  drawerOpen: false, // the sidebar drawer on narrow screens
   route: initialRoute,
   // The last list route, so the detail view can go back to it.
   lastList: initialRoute.name === "list" ? initialRoute : { name: "list", view: "all", tag: null },

@@ -1,13 +1,17 @@
 import { fetchPapers } from "./api.js";
 import { h } from "./dom.js";
+import { icon } from "./icons.js";
 import { listHref, onRouteChange } from "./router.js";
 import { state, subscribe, update } from "./state.js";
 import { detailTitle, renderDetail, renderDetailHeader } from "./views/detail.js";
 import { listTitle, renderList, renderListHeader } from "./views/list.js";
 import { renderSidebar } from "./views/sidebar.js";
+import { errorState, loadingDetail, loadingList } from "./views/states.js";
 
 const sidebar = document.querySelector("[data-testid=sidebar]");
 const main = document.querySelector("[data-testid=main]");
+const scrim = document.querySelector("[data-testid=scrim]");
+const narrow = window.matchMedia("(max-width: 899px)");
 
 // Where focus should go after the next render that can honor it (route changes).
 let pendingFocus = null;
@@ -20,9 +24,15 @@ function render() {
   const onPaper = state.route.name === "paper";
 
   renderSidebar(sidebar, state);
+  renderDrawer();
   main.replaceChildren(
-    h("header", { class: "main-header" }, onPaper ? renderDetailHeader(state) : renderListHeader(state)),
-    h("div", { class: onPaper ? "view view-detail" : "view" }, onPaper ? renderDetail(state) : state.load === "ready" ? renderList(state) : null),
+    h(
+      "header",
+      { class: "main-header" },
+      sidebarToggle(),
+      onPaper ? renderDetailHeader(state) : renderListHeader(state),
+    ),
+    h("div", { class: onPaper ? "view view-detail" : "view" }, viewBody(onPaper)),
   );
   document.title = `${onPaper ? detailTitle(state) : listTitle(state.route)} · Paper Tracker`;
 
@@ -32,6 +42,55 @@ function render() {
     if (focusKey === pendingFocus) pendingFocus = null;
   }
 }
+
+function viewBody(onPaper) {
+  if (state.load === "error") return errorState(load);
+  if (state.load === "loading") return onPaper ? loadingDetail() : loadingList();
+  return onPaper ? renderDetail(state) : renderList(state);
+}
+
+// ---------- sidebar drawer (narrow screens) ----------
+
+function sidebarToggle() {
+  return h(
+    "button",
+    {
+      type: "button",
+      class: "btn btn-icon sidebar-toggle",
+      "aria-label": "Open sidebar",
+      "aria-controls": "sidebar",
+      "aria-expanded": String(state.drawerOpen),
+      "data-testid": "sidebar-toggle",
+      dataset: { focusKey: "sidebar-toggle" },
+      onClick: () => setDrawer(true),
+    },
+    icon("menu"),
+  );
+}
+
+function renderDrawer() {
+  const open = narrow.matches && state.drawerOpen;
+  document.body.classList.toggle("drawer-open", open);
+  scrim.hidden = !open;
+  // Off-canvas and closed: keep the sidebar out of the tab order.
+  sidebar.inert = narrow.matches && !open;
+  // Open: the drawer is modal, so the page behind it is inert.
+  main.inert = open;
+  if (open) sidebar.setAttribute("aria-modal", "true");
+  else sidebar.removeAttribute("aria-modal");
+}
+
+function setDrawer(open, { returnFocus = false } = {}) {
+  if (open === state.drawerOpen) return;
+  if (!open && returnFocus) pendingFocus = "sidebar-toggle";
+  update({ drawerOpen: open });
+  if (open) sidebar.querySelector("[aria-current=page], .nav-item")?.focus();
+}
+
+scrim.addEventListener("click", () => setDrawer(false, { returnFocus: true }));
+narrow.addEventListener("change", () => update({ drawerOpen: false }));
+
+// ---------- data and routing ----------
 
 async function load() {
   update({ load: "loading", error: null });
@@ -54,13 +113,17 @@ onRouteChange((route) => {
   } else {
     pendingFocus = null;
   }
-  update({ route, ...(route.name === "list" ? { lastList: route } : {}) });
+  update({ route, drawerOpen: false, ...(route.name === "list" ? { lastList: route } : {}) });
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || e.defaultPrevented || state.route.name !== "paper") return;
-  if (openedFromList) history.back();
-  else location.hash = listHref(state.lastList);
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if (state.drawerOpen) {
+    setDrawer(false, { returnFocus: true });
+  } else if (state.route.name === "paper") {
+    if (openedFromList) history.back();
+    else location.hash = listHref(state.lastList);
+  }
 });
 
 subscribe(render);
