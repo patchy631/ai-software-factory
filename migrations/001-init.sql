@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS papers (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  authors TEXT NOT NULL,
+  year INTEGER NOT NULL,
+  summary TEXT NOT NULL,
+  tags TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'to-read'
+);

@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 export const STATUSES = ["to-read", "reading", "read"] as const;
 export type Status = (typeof STATUSES)[number];
@@ -25,23 +25,51 @@ interface PaperRow {
 }
 
 const SEED_PATH = new URL("../data/seed-papers.json", import.meta.url);
+const MIGRATIONS_DIR = new URL("../migrations/", import.meta.url);
 
 export function openDb(path: string): DatabaseSync {
   const db = new DatabaseSync(path);
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS papers (
-      id TEXT PRIMARY KEY,
-      title TEXT NOT NULL,
-      authors TEXT NOT NULL,
-      year INTEGER NOT NULL,
-      summary TEXT NOT NULL,
-      tags TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'to-read'
-    )
-  `);
+  migrate(db);
   const { count } = db.prepare("SELECT COUNT(*) AS count FROM papers").get() as { count: number };
   if (count === 0) seed(db);
   return db;
+}
+
+/**
+ * Applies every migration in `migrations/` that has not run yet, in file name order.
+ *
+ * Args:
+ *   db: The open database.
+ *
+ * Returns:
+ *   The versions (file names) applied by this call.
+ */
+export function migrate(db: DatabaseSync): string[] {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version TEXT PRIMARY KEY,
+      applied_at TEXT NOT NULL
+    )
+  `);
+  const done = new Set(
+    (db.prepare("SELECT version FROM schema_migrations").all() as { version: string }[]).map((r) => r.version),
+  );
+  const pending = readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith(".sql") && !done.has(f))
+    .sort();
+  const record = db.prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)");
+  for (const version of pending) {
+    db.exec("BEGIN");
+    try {
+      db.exec(readFileSync(new URL(version, MIGRATIONS_DIR), "utf8"));
+      record.run(version, new Date().toISOString());
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw new Error(`migration ${version} failed: ${(err as Error).message}`);
+    }
+  }
+  return pending;
 }
 
 function seed(db: DatabaseSync): void {
