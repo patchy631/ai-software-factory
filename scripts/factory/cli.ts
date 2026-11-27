@@ -289,9 +289,21 @@ function escalationCheck(branch: string): void {
     if (kind.startsWith("D")) reasons.push(`deletes ${path}`);
     const hit = config.alwaysEscalate.find((p) => path === p || path.startsWith(p));
     if (hit) reasons.push(`touches protected path ${path}`);
+    if (path.startsWith("migrations/")) reasons.push(...migrationRisks(kind, path, branch));
   }
   if (lines > config.maxDiffLines) reasons.push(`diff is ${lines} lines (limit ${config.maxDiffLines})`);
   console.log(JSON.stringify({ branch, files: files.length, diffLines: lines, mustEscalate: reasons.length > 0, reasons }, null, 2));
+}
+
+// A new migration that only adds things can merge without a human. Editing a
+// migration that already exists, or any SQL that can lose data, cannot.
+const DESTRUCTIVE_SQL = /\b(DROP|RENAME|DELETE)\b/i;
+
+function migrationRisks(kind: string, path: string, branch: string): string[] {
+  if (!kind.startsWith("A")) return [`edits existing migration ${path}`];
+  const sql = git(["show", `${branch}:${path}`]).out;
+  const word = sql.match(DESTRUCTIVE_SQL)?.[1];
+  return word ? [`migration ${path} contains ${word.toUpperCase()}`] : [];
 }
 
 function merge(id: string, branch: string): void {

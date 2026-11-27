@@ -13,8 +13,7 @@
     "factory/",
     "scripts/factory/",
     "package.json",
-    "package-lock.json",
-    "src/db.ts"
+    "package-lock.json"
   ],
   "maxDiffLines": 400
 }
