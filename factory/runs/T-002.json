@@ -85,6 +85,13 @@
       "from": "approved",
       "to": "needs-human",
       "note": "merge conflict with main in public/js/state.js after T-007 merged; no builds left (2/2)"
+    },
+    {
+      "at": "2026-12-02T14:16:24.355Z",
+      "stage": "status",
+      "from": "needs-human",
+      "to": "building",
+      "note": "human authorized an extra build (round 3) to resolve the merge conflict with main"
     }
   ],
   "outcome": "needs-human",
