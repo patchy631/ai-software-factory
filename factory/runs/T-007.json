@@ -46,6 +46,15 @@
       "stage": "status",
       "from": "reviewing",
       "to": "approved"
+    },
+    {
+      "at": "2026-12-02T11:34:45.158Z",
+      "stage": "merge",
+      "result": "merged",
+      "branch": "worktree-agent-a12941b9813f3150a",
+      "commit": "f9f6119"
     }
-  ]
+  ],
+  "outcome": "merged",
+  "finishedAt": "2026-12-02T11:34:45.158Z"
 }
