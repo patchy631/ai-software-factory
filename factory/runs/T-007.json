@@ -1,0 +1,13 @@
+{
+  "ticket": "T-007",
+  "title": "Dark mode toggle",
+  "startedAt": "2026-12-02T11:00:37.811Z",
+  "events": [
+    {
+      "at": "2026-12-02T11:00:37.812Z",
+      "stage": "status",
+      "from": "ready",
+      "to": "specced"
+    }
+  ]
+}
