@@ -47,6 +47,13 @@
       "from": "reviewing",
       "to": "needs-human",
       "note": "diff 539 lines exceeds 400-line limit; passed inspection, review POST /api/papers validation and 409 handling"
+    },
+    {
+      "at": "2026-12-02T21:09:18.834Z",
+      "stage": "status",
+      "from": "needs-human",
+      "to": "approved",
+      "note": "approved by human"
     }
   ],
   "outcome": "needs-human",
