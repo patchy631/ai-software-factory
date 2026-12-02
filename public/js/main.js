@@ -28,6 +28,8 @@ const VIEW_CLASSES = { list: "view", paper: "view view-detail", reader: "view vi
 function render() {
   // Re-rendering replaces nodes; keep keyboard focus on the same control.
   const focusKey = pendingFocus ?? document.activeElement?.dataset?.focusKey;
+  const active = document.activeElement;
+  const caret = active?.dataset?.focusKey === "search" ? [active.selectionStart, active.selectionEnd] : null;
   const { name } = state.route;
 
   renderSidebar(sidebar, state);
@@ -41,6 +43,7 @@ function render() {
   const target = focusKey && document.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
   if (target) {
     target.focus({ preventScroll: focusKey === "detail-heading" || focusKey === "reader-heading" });
+    if (caret && focusKey === "search") target.setSelectionRange(...caret);
     if (focusKey === pendingFocus) pendingFocus = null;
   }
 }
