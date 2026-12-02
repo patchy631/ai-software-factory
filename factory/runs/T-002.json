@@ -72,6 +72,12 @@
       "stage": "status",
       "from": "reviewing",
       "to": "approved"
+    },
+    {
+      "at": "2026-12-02T11:36:10.379Z",
+      "stage": "merge",
+      "result": "conflict",
+      "branch": "worktree-agent-abde86ef7c435bf5d"
     }
   ]
 }
