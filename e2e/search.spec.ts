@@ -22,6 +22,9 @@ test("filters on every keystroke by title or authors, ignoring case", async ({ p
   await expect(page.getByTestId("paper-count")).toHaveText("40 papers");
   await input(page).fill("TOUVRON");
   await expect(page.getByTestId("paper-count")).toHaveText("2 papers");
+  expect((await page.getByTestId("paper-title").allTextContents()).sort()).toEqual(
+    ["LLaMA: Open and Efficient Foundation Language Models", "Llama 2: Open Foundation and Fine-Tuned Chat Models"].sort(),
+  );
   await input(page).fill("llama");
   await expect(page.getByTestId("paper-count")).toHaveText("2 papers");
   await expect(page.getByTestId("paper-title").filter({ hasText: "Llama 2: Open Foundation and Fine-Tuned Chat Models" })).toHaveCount(1);
@@ -42,13 +45,14 @@ test("typing keeps focus and the full string", async ({ page }) => {
 });
 
 test("search combines with view, tag and sort; sidebar counts stay", async ({ page }) => {
-  await page.goto("/#/read?tag=agents");
-  await expect(page.getByTestId("paper-count")).toBeVisible();
-  const total = await count(page);
+  await page.goto("/#/to-read?tag=agents");
+  await expect(page.getByTestId("paper-count")).toHaveText("4 papers");
   const before = await page.getByTestId("sidebar").innerText();
-  await input(page).fill("e");
-  await expect(page.getByTestId("paper")).toHaveCount(await count(page));
-  expect(await count(page)).toBeLessThanOrEqual(total);
+  await input(page).fill("yao");
+  await expect(page.getByTestId("paper-count")).toHaveText("1 paper");
+  await expect(page.getByTestId("paper")).toHaveCount(1);
+  await expect(page.getByTestId("paper-title")).toHaveText("Tree of Thoughts: Deliberate Problem Solving with Large Language Models");
+  await expect(page.getByTestId("paper-title").filter({ hasText: "ReAct" })).toHaveCount(0);
   expect(await page.getByTestId("sidebar").innerText()).toBe(before);
 
   await page.goto("/");
@@ -101,5 +105,6 @@ test("the search input is reachable with Tab", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("paper-count")).toBeVisible();
   for (let i = 0; i < 80 && !(await input(page).evaluate((el) => el === document.activeElement)); i++) await page.keyboard.press("Tab");
-  await expect(input(page)).toBeFocused();
+  await expect(input(page)).toBeFocused();  await expect(input(page)).toHaveCSS("outline-style", "solid");
+  await expect(input(page)).not.toHaveCSS("outline-width", "0px");
 });
