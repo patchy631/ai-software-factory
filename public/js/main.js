@@ -7,6 +7,7 @@ import { detailTitle, renderDetail, renderDetailHeader } from "./views/detail.js
 import { listTitle, renderList, renderListHeader } from "./views/list.js";
 import { renderReader, renderReaderHeader } from "./views/reader.js";
 import { renderSidebar } from "./views/sidebar.js";
+import { themeToggle } from "./theme.js";
 import { errorState, loadingDetail, loadingList } from "./views/states.js";
 
 const sidebar = document.querySelector("[data-testid=sidebar]");
@@ -32,7 +33,7 @@ function render() {
   renderSidebar(sidebar, state);
   renderDrawer();
   main.replaceChildren(
-    h("header", { class: "main-header" }, sidebarToggle(), HEADERS[name](state)),
+    h("header", { class: "main-header" }, sidebarToggle(), HEADERS[name](state), themeToggle(state)),
     h("div", { class: VIEW_CLASSES[name] }, viewBody(name)),
   );
   document.title = `${pageTitle(name)} · Paper Tracker`;
