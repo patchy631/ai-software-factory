@@ -60,8 +60,47 @@
       "stage": "merge",
       "result": "conflict",
       "branch": "worktree-agent-af9d8b35c10347fa4"
+    },
+    {
+      "at": "2026-12-02T21:09:27.813Z",
+      "stage": "status",
+      "from": "approved",
+      "to": "building"
+    },
+    {
+      "at": "2026-12-02T21:10:49.566Z",
+      "stage": "build",
+      "round": 2,
+      "branch": "worktree-agent-a847f852ee93cb609",
+      "worktree": "/Users/akshay/Eigen/ai-software-factory/.claude/worktrees/agent-a847f852ee93cb609"
+    },
+    {
+      "at": "2026-12-02T21:10:49.815Z",
+      "stage": "status",
+      "from": "building",
+      "to": "reviewing"
+    },
+    {
+      "at": "2026-12-02T21:12:18.025Z",
+      "stage": "evaluate",
+      "round": 2,
+      "verdict": "PASS",
+      "feedback": "All 6 criteria met after merge resolution; check 28/28, e2e 39/39; no T-011/T-002 tests lost"
+    },
+    {
+      "at": "2026-12-02T21:12:36.488Z",
+      "stage": "approve",
+      "decision": "ESCALATE",
+      "reason": "Diff is 539 lines, over the 400-line limit (round 2, merge resolution only)"
+    },
+    {
+      "at": "2026-12-02T21:12:36.743Z",
+      "stage": "needs-human",
+      "from": "reviewing",
+      "to": "needs-human",
+      "note": "round 2 diff 539 lines exceeds 400-line limit; only change since human approval is the merge-conflict resolution"
     }
   ],
   "outcome": "needs-human",
-  "finishedAt": "2026-12-02T20:55:47.557Z"
+  "finishedAt": "2026-12-02T21:12:36.744Z"
 }
