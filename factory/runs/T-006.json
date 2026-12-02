@@ -1,0 +1,13 @@
+{
+  "ticket": "T-006",
+  "title": "Add a paper from a form",
+  "startedAt": "2026-12-02T20:49:43.072Z",
+  "events": [
+    {
+      "at": "2026-12-02T20:49:43.073Z",
+      "stage": "status",
+      "from": "ready",
+      "to": "specced"
+    }
+  ]
+}

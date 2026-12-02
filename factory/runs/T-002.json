@@ -1,0 +1,13 @@
+{
+  "ticket": "T-002",
+  "title": "Search papers by title or author",
+  "startedAt": "2026-12-02T20:49:28.782Z",
+  "events": [
+    {
+      "at": "2026-12-02T20:49:28.782Z",
+      "stage": "status",
+      "from": "ready",
+      "to": "specced"
+    }
+  ]
+}

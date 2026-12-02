@@ -1,0 +1,13 @@
+{
+  "ticket": "T-011",
+  "title": "Backfill API tests for status updates",
+  "startedAt": "2026-12-02T20:48:54.222Z",
+  "events": [
+    {
+      "at": "2026-12-02T20:48:54.223Z",
+      "stage": "status",
+      "from": "ready",
+      "to": "specced"
+    }
+  ]
+}
