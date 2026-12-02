@@ -57,6 +57,47 @@ test("PATCH rejects an invalid status", async () => {
   assert.equal(res.status, 400);
 });
 
+test("PATCH returns 404 for an unknown paper id", async () => {
+  const res = await fetch(`${base}/api/papers/0000.00000`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: "reading" }),
+  });
+  assert.equal(res.status, 404);
+  assert.equal(typeof ((await res.json()) as { error: unknown }).error, "string");
+});
+
+test("PATCH rejects a body that is not JSON", async () => {
+  const res = await fetch(`${base}/api/papers/1706.03762`, { method: "PATCH", body: "not json" });
+  assert.equal(res.status, 400);
+  assert.equal(typeof ((await res.json()) as { error: unknown }).error, "string");
+});
+
+test("PATCH rejects a body with no status", async () => {
+  const res = await fetch(`${base}/api/papers/1706.03762`, {
+    method: "PATCH",
+    body: JSON.stringify({ state: "read" }),
+  });
+  assert.equal(res.status, 400);
+  assert.equal(typeof ((await res.json()) as { error: unknown }).error, "string");
+});
+
+test("a PATCHed status shows up in a later GET /api/papers", async () => {
+  const id = "2203.15556";
+  const patch = (status: string) =>
+    fetch(`${base}/api/papers/${id}`, { method: "PATCH", body: JSON.stringify({ status }) });
+  const statusInList = async () => {
+    const papers = (await (await fetch(`${base}/api/papers`)).json()) as { id: string; status: string }[];
+    return papers.find((p) => p.id === id)?.status;
+  };
+  assert.equal(await statusInList(), "to-read");
+  try {
+    assert.equal((await patch("reading")).status, 200);
+    assert.equal(await statusInList(), "reading");
+  } finally {
+    await patch("to-read");
+  }
+});
+
 test("serves the app shell", async () => {
   const res = await fetch(`${base}/`);
   assert.equal(res.status, 200);
