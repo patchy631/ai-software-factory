@@ -89,7 +89,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: #131315;
     --bg-sidebar: #0f0f11;
     --bg-elevated: #1c1c20;
@@ -127,6 +128,51 @@
     --tag-dot-s: 65%;
     --tag-dot-l: 62%;
   }
+}
+
+/* The same dark tokens, for when the user picks dark with the toggle. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #131315;
+  --bg-sidebar: #0f0f11;
+  --bg-elevated: #1c1c20;
+  --bg-hover: rgb(255 255 255 / 0.045);
+  --bg-active: rgb(255 255 255 / 0.08);
+  --bg-skeleton: #1f1f23;
+  --border: #242428;
+  --border-subtle: #1c1c1f;
+  --border-strong: #303036;
+  --text: #ededef;
+  --text-muted: #a3a3ab;
+  --text-subtle: #84848c;
+  --accent: #8285f5;
+  --accent-hover: #9598f7;
+  --accent-soft: rgb(130 133 245 / 0.14);
+  --on-accent: #0f0f11;
+  --focus: #8285f5;
+  --danger: #f0736a;
+  --danger-soft: rgb(240 115 106 / 0.1);
+
+  --status-to-read: #75757d;
+  --status-reading: #e3a33a;
+  --status-read: #4cbb73;
+
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.04), 0 8px 28px rgb(0 0 0 / 0.5);
+  --shadow-toast: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 32px rgb(0 0 0 / 0.55);
+  --scrim: rgb(0 0 0 / 0.5);
+  --toast-bg: #2a2a30;
+  --toast-text: #ededef;
+
+  --tag-bg-s: 32%;
+  --tag-bg-l: 19%;
+  --tag-fg-s: 75%;
+  --tag-fg-l: 77%;
+  --tag-dot-s: 65%;
+  --tag-dot-l: 62%;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 /* The 16 tag hues. public/js/tags.js maps a tag name to one of these classes. */

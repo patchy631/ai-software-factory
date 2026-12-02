@@ -1,4 +1,5 @@
 import { currentRoute } from "./router.js";
+import { initialTheme } from "./theme.js";
 
 export const SORTS = [
   { value: "recent", label: "Recently added" },
@@ -15,6 +16,8 @@ export const state = {
   error: null,
   papers: [],
   sort: readSort(),
+  theme: initialTheme(),
+  query: "", // the search text; kept in memory only
   drawerOpen: false, // the sidebar drawer on narrow screens
   route: initialRoute,
   // The last list route, so the detail view can go back to it.
@@ -63,8 +66,10 @@ export function countByStatus(papers) {
   return counts;
 }
 
-export function visiblePapers({ papers, sort }, { view, tag }) {
-  const filtered = papers.filter((p) => (view === "all" || p.status === view) && (!tag || p.tags.includes(tag)));
+export function visiblePapers({ papers, sort, query = "" }, { view, tag }) {
+  const needle = query.trim().toLowerCase();
+  const matches = (p) => !needle || p.title.toLowerCase().includes(needle) || (p.authors ?? "").toLowerCase().includes(needle);
+  const filtered = papers.filter((p) => (view === "all" || p.status === view) && (!tag || p.tags.includes(tag)) && matches(p));
   return filtered.sort(COMPARE[sort] ?? COMPARE.recent);
 }
 

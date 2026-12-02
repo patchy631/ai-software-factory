@@ -1,0 +1,139 @@
+{
+  "ticket": "T-002",
+  "title": "Search papers by title or author",
+  "startedAt": "2026-12-02T11:00:30.280Z",
+  "events": [
+    {
+      "at": "2026-12-02T11:00:30.280Z",
+      "stage": "status",
+      "from": "ready",
+      "to": "specced"
+    },
+    {
+      "at": "2026-12-02T11:00:38.424Z",
+      "stage": "status",
+      "from": "specced",
+      "to": "building"
+    },
+    {
+      "at": "2026-12-02T11:30:29.647Z",
+      "stage": "build",
+      "round": 1,
+      "branch": "worktree-agent-a5550f0423954223f",
+      "worktree": "/Users/akshay/Downloads/ai-software-factory/.claude/worktrees/agent-a5550f0423954223f"
+    },
+    {
+      "at": "2026-12-02T11:30:30.109Z",
+      "stage": "status",
+      "from": "building",
+      "to": "reviewing"
+    },
+    {
+      "at": "2026-12-02T11:32:28.946Z",
+      "stage": "evaluate",
+      "round": 1,
+      "verdict": "FAIL",
+      "feedback": "Criteria 4 and 6 lack evidence: view+tag+query combination is trivially satisfied; no focus-ring assertion. Minor: TOUVRON titles, raw px sizes in components.css."
+    },
+    {
+      "at": "2026-12-02T11:32:29.195Z",
+      "stage": "status",
+      "from": "reviewing",
+      "to": "building"
+    },
+    {
+      "at": "2026-12-02T11:34:12.463Z",
+      "stage": "build",
+      "round": 2,
+      "branch": "worktree-agent-abde86ef7c435bf5d",
+      "worktree": "/Users/akshay/Downloads/ai-software-factory/.claude/worktrees/agent-abde86ef7c435bf5d"
+    },
+    {
+      "at": "2026-12-02T11:34:12.704Z",
+      "stage": "status",
+      "from": "building",
+      "to": "reviewing"
+    },
+    {
+      "at": "2026-12-02T11:35:52.224Z",
+      "stage": "evaluate",
+      "round": 2,
+      "verdict": "PASS",
+      "feedback": "All 6 criteria met; check 20/20, e2e 37/37; round-1 issues fixed. Nits: unused count helper, two statements on one line."
+    },
+    {
+      "at": "2026-12-02T11:36:09.739Z",
+      "stage": "approve",
+      "decision": "MERGE",
+      "reason": "Client-only search within the spec files and scope; no data, security or hard-to-undo changes; escalation check and spec say no human needed."
+    },
+    {
+      "at": "2026-12-02T11:36:09.966Z",
+      "stage": "status",
+      "from": "reviewing",
+      "to": "approved"
+    },
+    {
+      "at": "2026-12-02T11:36:10.379Z",
+      "stage": "merge",
+      "result": "conflict",
+      "branch": "worktree-agent-abde86ef7c435bf5d"
+    },
+    {
+      "at": "2026-12-02T11:36:14.692Z",
+      "stage": "needs-human",
+      "from": "approved",
+      "to": "needs-human",
+      "note": "merge conflict with main in public/js/state.js after T-007 merged; no builds left (2/2)"
+    },
+    {
+      "at": "2026-12-02T14:16:24.355Z",
+      "stage": "status",
+      "from": "needs-human",
+      "to": "building",
+      "note": "human authorized an extra build (round 3) to resolve the merge conflict with main"
+    },
+    {
+      "at": "2026-12-02T14:20:22.831Z",
+      "stage": "build",
+      "round": 3,
+      "branch": "worktree-agent-a6a46c8813e578795",
+      "worktree": "/Users/akshay/Downloads/ai-software-factory/.claude/worktrees/agent-a6a46c8813e578795",
+      "note": "human-authorized integration round: merged main, resolved state.js conflict"
+    },
+    {
+      "at": "2026-12-02T14:20:23.063Z",
+      "stage": "status",
+      "from": "building",
+      "to": "reviewing"
+    },
+    {
+      "at": "2026-12-02T14:21:43.717Z",
+      "stage": "evaluate",
+      "round": 3,
+      "verdict": "PASS",
+      "feedback": "All 6 criteria met on merged branch; check 20/20, e2e 45/45; T-007 intact."
+    },
+    {
+      "at": "2026-12-02T14:22:05.658Z",
+      "stage": "approve",
+      "decision": "MERGE",
+      "reason": "Client-side search within the 7 spec files; no stored data, security, server or migration changes; escalation check clean; spec says no human needed."
+    },
+    {
+      "at": "2026-12-02T14:22:05.894Z",
+      "stage": "status",
+      "from": "reviewing",
+      "to": "approved"
+    },
+    {
+      "at": "2026-12-02T14:22:07.572Z",
+      "stage": "merge",
+      "result": "merged",
+      "branch": "worktree-agent-a6a46c8813e578795",
+      "commit": "fb84967"
+    }
+  ],
+  "outcome": "merged",
+  "finishedAt": "2026-12-02T14:22:07.573Z"
+}

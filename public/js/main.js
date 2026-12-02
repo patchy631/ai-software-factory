@@ -7,6 +7,7 @@ import { detailTitle, renderDetail, renderDetailHeader } from "./views/detail.js
 import { listTitle, renderList, renderListHeader } from "./views/list.js";
 import { renderReader, renderReaderHeader } from "./views/reader.js";
 import { renderSidebar } from "./views/sidebar.js";
+import { themeToggle } from "./theme.js";
 import { errorState, loadingDetail, loadingList } from "./views/states.js";
 
 const sidebar = document.querySelector("[data-testid=sidebar]");
@@ -27,12 +28,14 @@ const VIEW_CLASSES = { list: "view", paper: "view view-detail", reader: "view vi
 function render() {
   // Re-rendering replaces nodes; keep keyboard focus on the same control.
   const focusKey = pendingFocus ?? document.activeElement?.dataset?.focusKey;
+  const active = document.activeElement;
+  const caret = active?.dataset?.focusKey === "search" ? [active.selectionStart, active.selectionEnd] : null;
   const { name } = state.route;
 
   renderSidebar(sidebar, state);
   renderDrawer();
   main.replaceChildren(
-    h("header", { class: "main-header" }, sidebarToggle(), HEADERS[name](state)),
+    h("header", { class: "main-header" }, sidebarToggle(), HEADERS[name](state), themeToggle(state)),
     h("div", { class: VIEW_CLASSES[name] }, viewBody(name)),
   );
   document.title = `${pageTitle(name)} · Paper Tracker`;
@@ -40,6 +43,7 @@ function render() {
   const target = focusKey && document.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
   if (target) {
     target.focus({ preventScroll: focusKey === "detail-heading" || focusKey === "reader-heading" });
+    if (caret && focusKey === "search") target.setSelectionRange(...caret);
     if (focusKey === pendingFocus) pendingFocus = null;
   }
 }

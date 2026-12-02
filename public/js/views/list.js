@@ -1,7 +1,7 @@
 import { h } from "../dom.js";
 import { icon } from "../icons.js";
 import { VIEW_TITLES, listHref, paperHref } from "../router.js";
-import { SORTS, setSort, visiblePapers } from "../state.js";
+import { SORTS, setSort, update, visiblePapers } from "../state.js";
 import { tagColorClass } from "../tags.js";
 import { menuButton } from "./menu.js";
 import { emptyState } from "./states.js";
@@ -57,11 +57,46 @@ function activeFilter(route) {
 
 export function renderList(state) {
   const papers = visiblePapers(state, state.route);
-  if (papers.length === 0) return emptyState(state.route);
+  const query = state.query.trim();
+  let body;
+  if (papers.length === 0) body = emptyState(state.route, query || null, clearSearch);
+  else {
+    body = h(
+      "ul",
+      { class: "paper-list", "data-testid": "paper-list", "aria-label": "Papers" },
+      papers.map((paper) => renderRow(paper, state.route)),
+    );
+  }
+  return [searchBox(state.query), body];
+}
+
+function clearSearch() {
+  update({ query: "" });
+  document.querySelector("[data-testid=search-input]")?.focus();
+}
+
+function searchBox(query) {
   return h(
-    "ul",
-    { class: "paper-list", "data-testid": "paper-list", "aria-label": "Papers" },
-    papers.map((paper) => renderRow(paper, state.route)),
+    "div",
+    { class: "search" },
+    icon("search", "search-icon"),
+    h("input", {
+      type: "text",
+      class: "search-input",
+      value: query,
+      placeholder: "Search title or author",
+      autocomplete: "off",
+      spellcheck: "false",
+      "aria-label": "Search papers",
+      "data-testid": "search-input",
+      dataset: { focusKey: "search" },
+      onInput: (e) => update({ query: e.target.value }),
+      onKeydown: (e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        clearSearch();
+      },
+    }),
   );
 }
 

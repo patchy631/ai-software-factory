@@ -1,0 +1,60 @@
+{
+  "ticket": "T-007",
+  "title": "Dark mode toggle",
+  "startedAt": "2026-12-02T11:00:37.811Z",
+  "events": [
+    {
+      "at": "2026-12-02T11:00:37.812Z",
+      "stage": "status",
+      "from": "ready",
+      "to": "specced"
+    },
+    {
+      "at": "2026-12-02T11:00:38.660Z",
+      "stage": "status",
+      "from": "specced",
+      "to": "building"
+    },
+    {
+      "at": "2026-12-02T11:30:29.874Z",
+      "stage": "build",
+      "round": 1,
+      "branch": "worktree-agent-a12941b9813f3150a",
+      "worktree": "/Users/akshay/Downloads/ai-software-factory/.claude/worktrees/agent-a12941b9813f3150a"
+    },
+    {
+      "at": "2026-12-02T11:30:30.333Z",
+      "stage": "status",
+      "from": "building",
+      "to": "reviewing"
+    },
+    {
+      "at": "2026-12-02T11:34:12.930Z",
+      "stage": "evaluate",
+      "round": 1,
+      "verdict": "PASS",
+      "feedback": "All 6 criteria met; check 20/20, e2e 38/38; 4 screenshots + baselines. Notes: toggle position varies by view; text-color e2e check is loose (tokens verified identical)."
+    },
+    {
+      "at": "2026-12-02T11:34:43.247Z",
+      "stage": "approve",
+      "decision": "MERGE",
+      "reason": "Escalation check passed, spec says no human needed, diff is an in-scope client-side theme toggle storing only a light/dark choice in localStorage."
+    },
+    {
+      "at": "2026-12-02T11:34:43.518Z",
+      "stage": "status",
+      "from": "reviewing",
+      "to": "approved"
+    },
+    {
+      "at": "2026-12-02T11:34:45.158Z",
+      "stage": "merge",
+      "result": "merged",
+      "branch": "worktree-agent-a12941b9813f3150a",
+      "commit": "f9f6119"
+    }
+  ],
+  "outcome": "merged",
+  "finishedAt": "2026-12-02T11:34:45.158Z"
+}
