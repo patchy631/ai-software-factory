@@ -14,6 +14,41 @@
       "stage": "status",
       "from": "specced",
       "to": "building"
+    },
+    {
+      "at": "2026-12-02T20:53:19.217Z",
+      "stage": "build",
+      "round": 1,
+      "branch": "worktree-agent-af9d8b35c10347fa4",
+      "worktree": "/Users/akshay/Eigen/ai-software-factory/.claude/worktrees/agent-af9d8b35c10347fa4"
+    },
+    {
+      "at": "2026-12-02T20:53:19.629Z",
+      "stage": "status",
+      "from": "building",
+      "to": "reviewing"
+    },
+    {
+      "at": "2026-12-02T20:54:46.870Z",
+      "stage": "evaluate",
+      "round": 1,
+      "verdict": "PASS",
+      "feedback": "All 6 criteria met; check 24/24, e2e 34/34; 4 screenshots verified"
+    },
+    {
+      "at": "2026-12-02T20:55:47.272Z",
+      "stage": "approve",
+      "decision": "ESCALATE",
+      "reason": "Diff is 539 lines, over the 400-line limit"
+    },
+    {
+      "at": "2026-12-02T20:55:47.556Z",
+      "stage": "needs-human",
+      "from": "reviewing",
+      "to": "needs-human",
+      "note": "diff 539 lines exceeds 400-line limit; passed inspection, review POST /api/papers validation and 409 handling"
     }
-  ]
+  ],
+  "outcome": "needs-human",
+  "finishedAt": "2026-12-02T20:55:47.557Z"
 }
