@@ -8,6 +8,12 @@
       "stage": "status",
       "from": "ready",
       "to": "specced"
+    },
+    {
+      "at": "2026-12-02T20:49:43.646Z",
+      "stage": "status",
+      "from": "specced",
+      "to": "building"
     }
   ]
 }
