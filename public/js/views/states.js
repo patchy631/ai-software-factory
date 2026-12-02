@@ -52,7 +52,16 @@ export function errorState(onRetry) {
   );
 }
 
-export function emptyState(route) {
+export function emptyState(route, query = "") {
+  if (query) {
+    return h(
+      "div",
+      { class: "state", "data-testid": "empty-state" },
+      icon("search", "state-icon"),
+      h("h2", { class: "state-title", text: `No papers match "${query}"` }),
+      h("p", { class: "state-text", text: "Try a different title or author." }),
+    );
+  }
   const copy = EMPTY[route.view];
   const filtered = Boolean(route.tag);
   return h(

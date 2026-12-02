@@ -43,6 +43,7 @@
   --content-width: 1040px;
   --reading-width: 680px;
   --row-height: 56px;
+  --search-height: 36px;
 
   /* Motion */
   --ease: cubic-bezier(0.2, 0, 0, 1);

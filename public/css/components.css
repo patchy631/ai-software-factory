@@ -841,3 +841,35 @@ a.chip-tag:hover {
     grid-template-columns: 96px minmax(0, 1fr);
   }
 }
+
+/* Search */
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: var(--space-2) 0 var(--space-3);
+  color: var(--text-subtle);
+}
+
+.search > svg {
+  position: absolute;
+  left: var(--space-3);
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  height: var(--search-height);
+  padding: 0 var(--space-3) 0 var(--space-8);
+  font: inherit;
+  font-size: var(--text-md);
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.search-input::placeholder {
+  color: var(--text-subtle);
+}
