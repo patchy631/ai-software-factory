@@ -52,7 +52,17 @@ export function errorState(onRetry) {
   );
 }
 
-export function emptyState(route) {
+export function emptyState(route, query = null, onClear = null) {
+  if (query) {
+    return h(
+      "div",
+      { class: "state", "data-testid": "empty-state" },
+      icon("search", "state-icon"),
+      h("h2", { class: "state-title", text: `No papers match "${query}"` }),
+      h("p", { class: "state-text", text: "Check the spelling, or try a shorter search." }),
+      h("button", { type: "button", class: "btn btn-outline", "data-testid": "clear-search", onClick: onClear, text: "Clear search" }),
+    );
+  }
   const copy = EMPTY[route.view];
   const filtered = Boolean(route.tag);
   return h(
