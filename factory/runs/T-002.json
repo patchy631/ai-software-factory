@@ -78,6 +78,15 @@
       "stage": "merge",
       "result": "conflict",
       "branch": "worktree-agent-abde86ef7c435bf5d"
+    },
+    {
+      "at": "2026-12-02T11:36:14.692Z",
+      "stage": "needs-human",
+      "from": "approved",
+      "to": "needs-human",
+      "note": "merge conflict with main in public/js/state.js after T-007 merged; no builds left (2/2)"
     }
-  ]
+  ],
+  "outcome": "needs-human",
+  "finishedAt": "2026-12-02T11:36:14.692Z"
 }
