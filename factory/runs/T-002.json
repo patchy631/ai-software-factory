@@ -125,8 +125,15 @@
       "stage": "status",
       "from": "reviewing",
       "to": "approved"
+    },
+    {
+      "at": "2026-12-02T14:22:07.572Z",
+      "stage": "merge",
+      "result": "merged",
+      "branch": "worktree-agent-a6a46c8813e578795",
+      "commit": "fb84967"
     }
   ],
-  "outcome": "needs-human",
-  "finishedAt": "2026-12-02T11:36:14.692Z"
+  "outcome": "merged",
+  "finishedAt": "2026-12-02T14:22:07.573Z"
 }
