@@ -54,6 +54,12 @@
       "from": "needs-human",
       "to": "approved",
       "note": "approved by human"
+    },
+    {
+      "at": "2026-12-02T21:09:19.312Z",
+      "stage": "merge",
+      "result": "conflict",
+      "branch": "worktree-agent-af9d8b35c10347fa4"
     }
   ],
   "outcome": "needs-human",
