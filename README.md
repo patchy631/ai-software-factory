@@ -488,7 +488,7 @@ on top of earlier merges.
 ## Cost, limits and known issues
 
 - **Usage.** Every station is a Claude Code session or subagent, and they all draw from the same plan and usage limits. Three tickets in parallel means at least twelve agent sessions, more when a ticket goes back for rework. Headless runs record an estimated cost in `factory/runs/<id>.claude.json`, which `report` shows.
-- **Parallel e2e runs share a port.** The Playwright config starts the app on port 4173. If two builders or evaluators run `npm run e2e` at the same moment, the second one fails because the port is taken. In your own repo, read the port from an environment variable and give each worktree its own.
+- **Parallel e2e runs need separate ports.** Builders run `npm run e2e` at the same time in different worktrees. The Playwright config derives the app's port from the checkout path (or `E2E_PORT`), so each worktree gets its own. Do the same for any server your tests start in your own repo.
 - **Your machine has to be on.** The factory and the GitHub listener run locally.
 - **The evaluator checks against the spec.** A vague spec produces a vague check. Most bad merges trace back to a ticket or spec that didn't say what done meant.
 

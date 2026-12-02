@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { defineConfig } from "@playwright/test";
 
-const PORT = 4173;
+// Factory builders run e2e in parallel worktrees, so each checkout gets its own port.
+const PORT = Number(process.env.E2E_PORT) || 4200 + (createHash("sha1").update(process.cwd()).digest().readUInt16BE(0) % 800);
 
 export default defineConfig({
   testDir: "e2e",
