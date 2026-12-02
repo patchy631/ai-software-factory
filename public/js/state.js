@@ -1,4 +1,5 @@
 import { currentRoute } from "./router.js";
+import { initialTheme } from "./theme.js";
 
 export const SORTS = [
   { value: "recent", label: "Recently added" },
@@ -15,6 +16,7 @@ export const state = {
   error: null,
   papers: [],
   sort: readSort(),
+  theme: initialTheme(),
   drawerOpen: false, // the sidebar drawer on narrow screens
   route: initialRoute,
   // The last list route, so the detail view can go back to it.
