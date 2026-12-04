@@ -14,7 +14,7 @@
     "check": "npm run typecheck && npm run test",
     "e2e": "LLM_FIXTURES=1 playwright test",
     "screenshot": "LLM_FIXTURES=1 node --no-warnings=ExperimentalWarning e2e/screenshot.ts",
-    "factory": "node --no-warnings=ExperimentalWarning scripts/factory/cli.ts"
+    "factory": "plugins/factory/bin/factory"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",

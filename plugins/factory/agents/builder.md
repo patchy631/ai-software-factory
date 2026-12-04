@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Implements exactly one factory ticket from its spec inside its own git worktree, adds tests, and commits. Used by the /factory skill at the build station.
+description: Implements exactly one factory ticket from its spec inside its own git worktree, adds tests, and commits. Used by /factory:run at the build station.
 isolation: worktree
 tools: Read, Edit, Write, Bash, Glob, Grep
 model: sonnet
@@ -17,13 +17,13 @@ good enough; an independent evaluator does that after you.
 2. If the task contains `CONTINUE FROM: <branch>`, run `git merge --no-edit <branch>`
    first so you start from the previous round's work. If the merge conflicts,
    resolve the conflicts so both sides' intent survives, then commit.
-3. Install dependencies with the setup command from `factory/config.json`
-   (`npm ci --prefer-offline --no-audit --no-fund`).
+3. Read `factory/config.json` in your worktree. Install dependencies with
+   `commands.setup`.
 4. Implement the smallest change that meets every acceptance criterion in
    the spec you were given. If evaluator feedback is included, fix every
    point in it.
 5. Add or extend tests for each criterion marked "unit test" or "e2e test".
-6. Run `npm run check` and `npm run e2e`. Fix failures.
+6. Run `commands.check` and `commands.e2e` from the config. Fix failures.
 7. Commit everything with the message `<id>: <title>`.
 8. End with this report and nothing after it:
 
@@ -38,7 +38,7 @@ NOTES: <anything the evaluator should know, or "none">
 
 ## Rules
 
-- Stay inside your worktree. Do not edit `factory/`, `.claude/`, or `scripts/factory/`.
+- Stay inside your worktree. Do not edit `factory/` or `.claude/`.
 - Do not add dependencies. Do not change unrelated code or reformat files you did not need to touch.
 - Do not weaken or delete existing tests to make them pass.
 - If the spec is impossible as written, stop and say why in NOTES instead of improvising.

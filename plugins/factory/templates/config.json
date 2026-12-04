@@ -1,0 +1,17 @@
+{
+  "defaultBranch": "main",
+  "maxParallel": 3,
+  "maxRounds": 2,
+  "commands": {
+    "setup": "true",
+    "check": "true",
+    "e2e": "true",
+    "screenshot": "true"
+  },
+  "editChecks": {},
+  "alwaysEscalate": [
+    ".claude/",
+    "factory/"
+  ],
+  "maxDiffLines": 400
+}

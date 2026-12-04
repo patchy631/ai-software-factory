@@ -1,7 +1,8 @@
 // The factory's deterministic half. Agents decide; this script records,
 // selects, and merges, so those steps behave the same on every run.
 //
-//   npm run factory -- <command> [args]
+//   factory <command> [args]        (inside Claude Code, from the plugin's bin/)
+//   node scripts/cli.ts <command>   (anywhere else; run it from your repository)
 //
 // Commands
 //   preflight                       check the main checkout is ready to run the line
@@ -47,6 +48,7 @@ interface Config {
   commands: { setup: string; check: string; e2e: string; screenshot: string };
   alwaysEscalate: string[];
   maxDiffLines: number;
+  migrations?: { path: string; destructive: string };
 }
 
 interface Ticket {
@@ -76,7 +78,12 @@ interface RunRecord {
   events: RunEvent[];
 }
 
-const config = JSON.parse(readFileSync(join(FACTORY, "config.json"), "utf8")) as Config;
+const CONFIG_PATH = join(FACTORY, "config.json");
+if (!existsSync(CONFIG_PATH)) {
+  console.error(`factory: ${CONFIG_PATH} not found. Run /factory:init in this repository first.`);
+  process.exit(1);
+}
+const config = JSON.parse(readFileSync(CONFIG_PATH, "utf8")) as Config;
 
 // ---------- tickets ----------
 
@@ -120,6 +127,7 @@ function writeTicket(t: Ticket): void {
 }
 
 function allTickets(): Ticket[] {
+  if (!existsSync(TICKETS)) return [];
   return readdirSync(TICKETS)
     .filter((f) => f.endsWith(".md"))
     .map((f) => parseTicket(join(TICKETS, f)))
@@ -159,7 +167,7 @@ function appendEvent(t: Ticket, stage: string, data: Record<string, unknown> = {
 function git(args: string[], opts: { allowFail?: boolean } = {}): { ok: boolean; out: string } {
   try {
     const out = execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    return { ok: true, out: out.trim() };
+    return { ok: true, out: out.trimEnd() };
   } catch (err) {
     if (!opts.allowFail) throw err;
     const e = err as { stdout?: string; stderr?: string };
@@ -188,7 +196,8 @@ function preflight(): void {
   if (branch !== config.defaultBranch) problems.push(`main checkout is on '${branch}', expected '${config.defaultBranch}'`);
   const dirty = dirtyOutsideFactory();
   if (dirty.length) problems.push(`uncommitted changes outside factory/: ${dirty.join(", ")}`);
-  if (!existsSync(join(ROOT, "node_modules"))) problems.push(`dependencies missing, run: ${config.commands.setup}`);
+  if (existsSync(join(ROOT, "package.json")) && !existsSync(join(ROOT, "node_modules")))
+    problems.push(`dependencies missing, run: ${config.commands.setup}`);
   const ignore = existsSync(join(ROOT, ".gitignore")) ? readFileSync(join(ROOT, ".gitignore"), "utf8") : "";
   if (!ignore.includes(".claude/worktrees")) problems.push("add .claude/worktrees/ to .gitignore");
   if (problems.length) {
@@ -289,20 +298,20 @@ function escalationCheck(branch: string): void {
     if (kind.startsWith("D")) reasons.push(`deletes ${path}`);
     const hit = config.alwaysEscalate.find((p) => path === p || path.startsWith(p));
     if (hit) reasons.push(`touches protected path ${path}`);
-    if (path.startsWith("migrations/")) reasons.push(...migrationRisks(kind, path, branch));
+    if (config.migrations && path.startsWith(config.migrations.path)) reasons.push(...migrationRisks(kind, path, branch));
   }
   if (lines > config.maxDiffLines) reasons.push(`diff is ${lines} lines (limit ${config.maxDiffLines})`);
   console.log(JSON.stringify({ branch, files: files.length, diffLines: lines, mustEscalate: reasons.length > 0, reasons }, null, 2));
 }
 
 // A new migration that only adds things can merge without a human. Editing a
-// migration that already exists, or any SQL that can lose data, cannot.
-const DESTRUCTIVE_SQL = /\b(DROP|RENAME|DELETE)\b/i;
-
+// migration that already exists, or one that matches the config's
+// `migrations.destructive` pattern, cannot.
 function migrationRisks(kind: string, path: string, branch: string): string[] {
   if (!kind.startsWith("A")) return [`edits existing migration ${path}`];
   const sql = git(["show", `${branch}:${path}`]).out;
-  const word = sql.match(DESTRUCTIVE_SQL)?.[1];
+  const hit = sql.match(new RegExp(config.migrations!.destructive, "i"));
+  const word = hit?.[1] ?? hit?.[0];
   return word ? [`migration ${path} contains ${word.toUpperCase()}`] : [];
 }
 
@@ -430,6 +439,6 @@ switch (command) {
     report();
     break;
   default:
-    console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 19).join("\n"));
+    console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 20).join("\n"));
     process.exit(command ? 1 : 0);
 }

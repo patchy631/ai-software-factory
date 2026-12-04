@@ -6,9 +6,11 @@ inspection, an approval gate and a merge queue happen in between. Tested code
 lands on `main` at the other end, and a person only looks at the tickets the
 line can't settle on its own.
 
-It's built from plain Claude Code parts: subagents, a skill, two hooks, git
-worktrees and a small CLI. There's no framework or hosted service. Every
-piece is a file in this repo that you can read in a few minutes.
+It's built from plain Claude Code parts: subagents, skills, two hooks, git
+worktrees and a small CLI, packaged as a Claude Code plugin in
+[`plugins/factory/`](plugins/factory/). There's no framework or hosted
+service. You install the plugin into your own repository with two commands,
+and every piece of it is a file you can read in a few minutes.
 
 To give the factory something real to work on, the repo also ships a small
 app called Paper Tracker, a research inbox for AI papers, plus a backlog of
@@ -74,10 +76,10 @@ flowchart LR
   Q --> M([Merged to main])
   A -- ESCALATE --> H([Needs human])
   I -- "FAIL, out of rounds" --> H
-  H -- "/factory approve" --> Q
+  H -- "/factory:approve" --> Q
 ```
 
-The `/factory` skill is the line supervisor. It runs in your main Claude Code
+The `/factory:run` skill is the line supervisor. It runs in your main Claude Code
 session, starts the stations as subagents, passes each one exactly what it
 needs and records the result. It never writes product code. Spec, build,
 inspect and approve run in parallel across tickets. Merging is the one step
@@ -85,12 +87,12 @@ that runs strictly one at a time.
 
 | Station | Agent | Model | What it may change | What it hands on |
 | --- | --- | --- | --- | --- |
-| Spec | [`spec-writer`](.claude/agents/spec-writer.md) | opus | Only `factory/specs/<id>.md` | A spec with 3 to 6 acceptance criteria, each saying how it will be checked |
-| Build | [`builder`](.claude/agents/builder.md) | sonnet | Its own worktree (`isolation: worktree`) | A commit on its branch and a fixed-format report |
-| Inspect | [`evaluator`](.claude/agents/evaluator.md) | opus | Nothing (read-only) | A PASS or FAIL verdict as JSON, with evidence and numbered fixes |
-| Approve | [`approver`](.claude/agents/approver.md) | opus | Nothing (read-only) | MERGE or ESCALATE, with a one-sentence reason |
-| Merge | `npm run factory -- merge` | none | `main` | A merge commit, or exit code 3 (conflict) or 4 (checks fail) |
-| Supervise | [`/factory` skill](.claude/skills/factory/SKILL.md) | your session | `factory/`, only through the CLI | The board and a one-line result per ticket |
+| Spec | [`spec-writer`](plugins/factory/agents/spec-writer.md) | opus | Only `factory/specs/<id>.md` | A spec with 3 to 6 acceptance criteria, each saying how it will be checked |
+| Build | [`builder`](plugins/factory/agents/builder.md) | sonnet | Its own worktree (`isolation: worktree`) | A commit on its branch and a fixed-format report |
+| Inspect | [`evaluator`](plugins/factory/agents/evaluator.md) | opus | Nothing (read-only) | A PASS or FAIL verdict as JSON, with evidence and numbered fixes |
+| Approve | [`approver`](plugins/factory/agents/approver.md) | opus | Nothing (read-only) | MERGE or ESCALATE, with a one-sentence reason |
+| Merge | `factory merge` (the CLI) | none | `main` | A merge commit, or exit code 3 (conflict) or 4 (checks fail) |
+| Supervise | [`/factory:run`](plugins/factory/skills/run/SKILL.md) | your session | `factory/`, only through the CLI | The board and a one-line result per ticket |
 
 ### One ticket, start to finish
 
@@ -99,7 +101,7 @@ or author". The ticket is real. The outputs after it are shortened examples
 that show the format each station uses.
 
 **1. The ticket** is a Markdown file with frontmatter. You write it, run
-`/factory add`, or label a GitHub issue.
+`/factory:add`, or label a GitHub issue.
 
 ```markdown
 ---
@@ -135,8 +137,8 @@ writer says "Needs human: yes" and the ticket stops there.
 
 **3. The builder** starts in a fresh worktree under `.claude/worktrees/`,
 installs dependencies, makes the smallest change that meets every criterion,
-adds the tests the spec asks for, runs `npm run check` and `npm run e2e`, and
-commits. It ends with a report the supervisor can parse:
+adds the tests the spec asks for, runs the check and e2e commands from
+`factory/config.json` (here `npm run check` and `npm run e2e`), and commits. It ends with a report the supervisor can parse:
 
 ```
 TICKET: T-002
@@ -170,7 +172,7 @@ A FAIL sends the ticket back to a fresh builder, which merges the previous
 branch and gets the feedback. After `maxRounds` builds (2 by default) the
 ticket goes to a person instead of looping.
 
-**5. The approver** runs `npm run factory -- escalation-check <branch>`. If
+**5. The approver** runs `factory escalation-check <branch>`. If
 any hard rule fires, the answer is ESCALATE and the approver can't override
 it. Otherwise it reads the diff and escalates only if the change does
 something the spec didn't ask for, or touches stored data, security or
@@ -191,12 +193,12 @@ is cheaper and earlier than the one after it.
 
 | Layer | When it runs | What it catches | Where |
 | --- | --- | --- | --- |
-| Edit check | After every `Write` or `Edit` by any agent | Type errors in `.ts` files and syntax errors in `.js` files. Exit code 2 sends the error straight back to the agent that made the edit. | [`check-edit.sh`](.claude/hooks/check-edit.sh) |
-| Stop cord | When a builder tries to finish | Uncommitted work, or `npm run check` failing. The hook blocks the builder up to 3 times, then lets it stop with a failing report so the line escalates instead of looping. | [`builder-gate.sh`](.claude/hooks/builder-gate.sh) |
-| Inspection | After every build | Criteria without real evidence, broken layout, removed features, weakened tests, unrelated changes | [`evaluator.md`](.claude/agents/evaluator.md) |
-| Hard rules | Before approval | Changes to `alwaysEscalate` paths, deleted files, diffs over `maxDiffLines`, edited migrations, new migrations containing `DROP`, `RENAME` or `DELETE` | `escalationCheck` in [`cli.ts`](scripts/factory/cli.ts) |
-| Judgment | Before approval | Scope creep, data or security risk | [`approver.md`](.claude/agents/approver.md) |
-| Merge queue | At merge | Two good branches that break each other | `merge` in [`cli.ts`](scripts/factory/cli.ts) |
+| Edit check | After every `Write` or `Edit` by any agent | Whatever the `editChecks` in `factory/config.json` catch. Here: type errors in `.ts` files and syntax errors in `.js` files. Exit code 2 sends the error straight back to the agent that made the edit. | [`check-edit.sh`](plugins/factory/hooks/check-edit.sh) |
+| Stop cord | When a builder tries to finish | Uncommitted work, or the `check` command failing. The hook blocks the builder up to 3 times, then lets it stop with a failing report so the line escalates instead of looping. | [`builder-gate.sh`](plugins/factory/hooks/builder-gate.sh) |
+| Inspection | After every build | Criteria without real evidence, broken layout, removed features, weakened tests, unrelated changes | [`evaluator.md`](plugins/factory/agents/evaluator.md) |
+| Hard rules | Before approval | Changes to `alwaysEscalate` paths, deleted files, diffs over `maxDiffLines`, edited migrations, new migrations matching the destructive pattern (here `DROP`, `RENAME` or `DELETE`) | `escalationCheck` in [`cli.ts`](plugins/factory/scripts/cli.ts) |
+| Judgment | Before approval | Scope creep, data or security risk | [`approver.md`](plugins/factory/agents/approver.md) |
+| Merge queue | At merge | Two good branches that break each other | `merge` in [`cli.ts`](plugins/factory/scripts/cli.ts) |
 
 Two more things matter as much as the agents:
 
@@ -207,12 +209,13 @@ Two more things matter as much as the agents:
 
 The factory has two halves. The agents make judgment calls: what the spec
 says, how to build it, whether it passes. Everything that should behave the
-same on every run lives in [`scripts/factory/cli.ts`](scripts/factory/cli.ts),
-a dependency-free TypeScript script:
+same on every run lives in [`cli.ts`](plugins/factory/scripts/cli.ts), a
+dependency-free TypeScript script. Inside Claude Code the plugin puts it on
+the PATH as `factory`. In this repo, `npm run factory -- <command>` runs it too:
 
 | Command | What it does |
 | --- | --- |
-| `preflight` | Checks the main checkout is on `main`, clean outside `factory/`, has dependencies installed and ignores `.claude/worktrees/` |
+| `preflight` | Checks the main checkout is on the default branch, clean outside `factory/`, has dependencies installed (Node projects) and ignores `.claude/worktrees/` |
 | `board` | Prints every ticket grouped by status |
 | `next [n]` | Picks up to `n` ready tickets whose dependencies have merged, by priority |
 | `show <id>` | Prints a ticket with its spec and run record |
@@ -224,7 +227,7 @@ a dependency-free TypeScript script:
 | `commit-ledger [message]` | Commits changes under `factory/` |
 | `report` | Yield numbers: merged, merged on the first build, sent to a human, minutes and cost per ticket |
 
-Only the `/factory` skill writes to the ledger, and only through this CLI, so
+Only the factory skills write to the ledger, and only through this CLI, so
 parallel agents never fight over status files.
 
 ## Get started
@@ -259,20 +262,26 @@ npm start     # http://localhost:3000
 
 ### Run the line
 
-Open Claude Code in the repo:
+Open Claude Code in the repo with the factory plugin loaded from
+`plugins/factory/`:
 
 ```
-claude
-> /factory board      # see the tickets and their status
-> /factory run 1      # spec, build, inspect, approve and merge one ticket
+claude --plugin-dir plugins/factory
+> /factory:board      # see the tickets and their status
+> /factory:run 1      # spec, build, inspect, approve and merge one ticket
 ```
+
+`--plugin-dir` loads the plugin for that session straight from this
+checkout, so a change you make to an agent or a skill applies the next time
+you start Claude Code. To install it instead, see
+[Bring the factory to your own codebase](#bring-the-factory-to-your-own-codebase).
 
 Start with one ticket and watch each station's output. When you're happy with
 how it behaves, run several in parallel:
 
 ```
-> /factory run 3      # up to maxParallel tickets at once
-> /factory board      # what merged, and what is waiting for you
+> /factory:run 3      # up to maxParallel tickets at once
+> /factory:board      # what merged, and what is waiting for you
 ```
 
 Then look at what the line left behind:
@@ -288,13 +297,14 @@ ls factory/evidence/T-002/         # the evaluator's screenshot
 
 | In Claude Code | What happens |
 | --- | --- |
-| `/factory run` | Runs up to `maxParallel` ready tickets through the whole line |
-| `/factory run 2` | Same, with at most 2 tickets |
-| `/factory run T-006` | Runs that one ticket |
-| `/factory board` | Board plus report |
-| `/factory approve T-006` | You reviewed an escalated ticket and accept it. It goes to the merge queue. |
-| `/factory reject T-007 "use the system preference only, no toggle"` | Rejects the ticket and adds a line to [`factory/kaizen.md`](factory/kaizen.md) about what the factory should do differently |
-| `/factory add "Export the list as CSV"` | Files a new ticket |
+| `/factory:run` | Runs up to `maxParallel` ready tickets through the whole line |
+| `/factory:run 2` | Same, with at most 2 tickets |
+| `/factory:run T-006` | Runs that one ticket |
+| `/factory:board` | Board plus report |
+| `/factory:approve T-006` | You reviewed an escalated ticket and accept it. It goes to the merge queue. |
+| `/factory:reject T-007 "use the system preference only, no toggle"` | Rejects the ticket and adds a line to [`factory/kaizen.md`](factory/kaizen.md) about what the factory should do differently |
+| `/factory:add "Export the list as CSV"` | Files a new ticket |
+| `/factory:init` | Sets the factory up in a repository, or re-checks an existing setup |
 
 ### Reviewing escalated tickets
 
@@ -309,22 +319,29 @@ improvements to the factory.
 [`factory/kaizen.md`](factory/kaizen.md) is the backlog for the factory
 itself, separate from the product backlog. Every rejection, repeated
 evaluator failure or escalation that shouldn't have happened is a reason to
-add a line. You fix those by editing an agent, the skill, a hook or
-`factory/config.json`, then committing the change like any other code. For
-example, if builders keep adding inline styles, add a rule to `builder.md`
-and a line to `CLAUDE.md`.
+add a line. You fix most of them in `CLAUDE.md` or `factory/config.json`,
+which live in your repository. When the fix belongs in the factory itself (an
+agent, a skill or a hook), change the plugin: in this repo that's
+`plugins/factory/`, and in your own project it's your fork of the plugin (see
+[Customizing the plugin](#customizing-the-plugin)). For example, if builders
+keep adding inline styles, add a line to `CLAUDE.md`, and a rule to
+`builder.md` if that isn't enough.
 
 ### Triggering the factory from GitHub issues
 
-With the repo on GitHub, start the listener on your machine:
+With the repo on GitHub, start the listener on your machine, from the root of
+the repository:
 
 ```bash
-scripts/factory/listen-issues.sh           # polls every 60 seconds
-scripts/factory/listen-issues.sh --once    # one pass, then exit
+# in this repo, which loads the plugin from plugins/factory/
+FACTORY_PLUGIN_DIR=plugins/factory plugins/factory/scripts/listen-issues.sh
+# in a project that has the plugin installed (/factory:init prints the path)
+<plugin dir>/scripts/listen-issues.sh           # polls every 60 seconds
+<plugin dir>/scripts/listen-issues.sh --once    # one pass, then exit
 ```
 
 Add the `factory` label to an issue. Within a minute the listener files it
-as a ticket, runs `claude -p "/factory run <id>"` headless and comments the
+as a ticket, runs `claude -p "/factory:run <id>"` headless and comments the
 result on the issue. It runs on your Claude plan, and only while your
 machine is on.
 
@@ -349,7 +366,7 @@ states, and a mobile drawer. It ships with 40 seed papers.
 | `npm run check` | Type check and unit tests |
 | `npm run e2e` | Playwright tests, offline |
 | `npm run screenshot -- --out shot.png [--path '/#/paper/1706.03762'] [--width 390] [--theme dark]` | Renders the app to an image |
-| `npm run factory -- <command>` | The factory CLI |
+| `npm run factory -- <command>` | The factory CLI, from `plugins/factory/` |
 
 The app is small on purpose, but it's built the way a codebase needs to be
 built before agents can work on it unattended. Look at these choices when
@@ -364,83 +381,75 @@ preparing your own repo:
 
 ## Bring the factory to your own codebase
 
+The factory ships as a Claude Code plugin. The plugin holds the parts that
+are the same in every repository: the four agents, the skills, the hooks and
+the CLI. Your repository holds the parts that are yours: `factory/config.json`,
+the tickets, specs and run records, `CLAUDE.md`, and the permissions in
+`.claude/settings.json`. Setup is two install commands and `/factory:init`.
+
 ### 1. Get the repo ready
 
-The factory is only as good as the checks it runs. Before copying anything,
-make sure your repo has:
+The factory is only as good as the checks it runs. Before installing, make
+sure your repo has:
 
 - [ ] a **setup** command that installs dependencies in a fresh checkout (every worktree is one)
 - [ ] a **check** command that type checks or lints and runs unit tests, in under a minute or so
 - [ ] an **e2e** command for integration or browser tests, or plan to use `true`
 - [ ] a **screenshot** command that renders the app to a file, or plan to use `true` if there's no UI
 - [ ] tests that pass offline and give the same result every run
-- [ ] a `CLAUDE.md` with your stack, commands, layout and conventions
+- [ ] a `CLAUDE.md` with your stack, commands, layout and conventions (`/factory:init` offers to write a first one)
 - [ ] a clean, green default branch
 
 If your tests are flaky, fix that first. A flaky test makes the evaluator
 fail good work and makes the merge queue reject good merges.
 
-### 2. Copy the kit
+You also need Node 22.18 or newer and `jq` on your machine, whatever your
+project's language, because the CLI and the hooks use them.
 
-Copy these into your repository:
+### 2. Install the plugin
 
-```
-.claude/agents/            the four stations
-.claude/skills/factory/    the line supervisor
-.claude/skills/factory-init/
-.claude/hooks/             check-edit.sh and builder-gate.sh
-.claude/settings.json      merge its "permissions", "hooks" and "worktree" blocks into yours
-factory/config.json
-factory/kaizen.md
-factory/tickets/  factory/specs/  factory/runs/  factory/evidence/   (empty, keep a .gitkeep)
-scripts/factory/           cli.ts and listen-issues.sh
+From the root of your repository:
+
+```bash
+claude plugin marketplace add patchy631/ai-software-factory --scope project
+claude plugin install factory@ai-software-factory --scope project
 ```
 
-Add the CLI to your `package.json` scripts:
+`--scope project` records both in your repository's `.claude/settings.json`,
+so the plugin is enabled only in this repository. Its hooks don't run in your
+other projects. Commit that file and teammates see the same setup. Each of
+them still runs the `install` line once, because Claude Code doesn't download
+a plugin just because the project settings enable it.
 
-```json
-"factory": "node --no-warnings=ExperimentalWarning scripts/factory/cli.ts"
-```
+To pin a version, add a git ref to the source:
+`patchy631/ai-software-factory#<tag or commit>`.
 
-The CLI needs Node 22.18+ even if your project isn't a Node project. Without
-a `package.json`, call it as `node scripts/factory/cli.ts <command>` and
-update the `npm run -s factory --` calls in the skill and agent files.
+### 3. Run `/factory:init`
 
-### 3. Run `/factory-init`
+Open Claude Code in your repository and run `/factory:init`. It:
 
-In Claude Code, run `/factory-init`. It finds your setup, check, e2e and
-screenshot commands, runs each one to confirm it works, writes them to
-`factory/config.json`, fills `alwaysEscalate`, adds `.claude/worktrees/` and
-`.factory/` to `.gitignore`, asks you for a few starter tickets and runs
-preflight.
+- finds your setup, check, e2e and screenshot commands, runs each one, and stops if the starting point isn't green
+- picks a fast per-file check for your languages (`tsc`, `ruff`, `gofmt`, `cargo check` and so on) for the edit hook
+- proposes `alwaysEscalate` paths and migration rules from your actual tree
+- shows you everything it will write and asks once before writing
+- writes `factory/config.json`, the `factory/` folders and `kaizen.md`, merges permissions and `worktree.baseRef` into `.claude/settings.json`, and updates `.gitignore`
+- asks for three to five starter tickets, offers to commit the setup, and runs preflight
 
-### 4. Adjust for your stack
+Run it again any time to re-check the setup.
 
-A few files assume a Node project. For Python, Go, Rust or anything else,
-change them:
+### 4. Decide what a person must see
 
-| File | What to change |
-| --- | --- |
-| `.claude/agents/builder.md` | The setup, check and e2e commands it runs |
-| `.claude/agents/evaluator.md` | The check, e2e and screenshot commands it runs |
-| `.claude/hooks/check-edit.sh` | Runs `tsc` and `node --check`. Swap in your fast per-file check, such as `ruff`, `mypy`, `go vet` or `cargo check`. Keep it fast because it runs after every edit. |
-| `.claude/settings.json` | The `permissions.allow` list. Add your tools (`pytest`, `uv run`, `go test`, `cargo`) so builders don't stop for prompts. |
-| `escalationCheck` in `cli.ts` | The `migrations/` path and the `DESTRUCTIVE_SQL` pattern, to match how your project changes its schema |
-
-`builder-gate.sh` already reads the check command from `factory/config.json`.
-
-### 5. Decide what a person must see
-
-This is the most important decision when you adapt the factory. Put in
-`alwaysEscalate` every path where a wrong merge is expensive: auth, billing,
-infrastructure, CI config, dependency manifests, and the factory's own files
-(`.claude/`, `factory/`, `scripts/factory/`) so the factory can't change its
-own rules. Set `maxDiffLines` low enough that large changes get a human look.
+This is the most important decision when you adapt the factory, and the one
+place to slow down during `/factory:init`. Put in `alwaysEscalate` every path
+where a wrong merge is expensive: auth, billing, infrastructure, CI config,
+dependency manifests, and the factory's own files (`.claude/` and `factory/`)
+so the factory can't change its own rules. Set `maxDiffLines` low enough that
+large changes get a human look.
 
 Don't escalate everything. A factory that sends every ticket to you is just a
 slower way to write code yourself.
 
-### 6. Write tickets the line can finish
+### 5. Write tickets the line can finish
 
 Good tickets are small, describe behavior a user can see, and say what done
 looks like.
@@ -454,12 +463,27 @@ looks like.
 Keep design and taste work out of the factory. The evaluator judges against
 the spec, so "make it look nicer" will pass anything.
 
-### 7. Start small
+### 6. Start small
 
-Run `/factory run 1` on a small, well-specified ticket. Read every station's
-output. Then raise the number. Use `npm run factory -- report` to track how
-many tickets merge on the first build and how many need you. When those
-numbers get worse, look at the kaizen backlog.
+Run `/factory:run 1` on a small, well-specified ticket. Read every station's
+output. Then raise the number. Use `/factory:board` to track how many tickets
+merge on the first build and how many need you. When those numbers get worse,
+look at the kaizen backlog.
+
+### Customizing the plugin
+
+Most tuning needs no change to the plugin: commands, edit checks, escalation
+rules and limits live in `factory/config.json`, and the rules every agent
+follows live in your `CLAUDE.md`. When you need to change an agent, a skill
+or a hook itself, fork this repository, edit `plugins/factory/`, and install
+from your fork instead (`claude plugin marketplace add <you>/ai-software-factory --scope project`).
+While you work on it, `claude --plugin-dir path/to/plugins/factory` loads
+your copy for one session without installing it.
+
+Inside the plugin, agents are named `factory:spec-writer`, `factory:builder`,
+`factory:evaluator` and `factory:approver`, and the stop-cord hook matches
+`^(factory:)?builder$`. If you rename the plugin, update that matcher in
+`hooks/hooks.json` and the agent names in `skills/run/SKILL.md`.
 
 ## Settings you can change
 
@@ -468,22 +492,28 @@ numbers get worse, look at the kaizen backlog.
 | Key | Default | What it controls |
 | --- | --- | --- |
 | `defaultBranch` | `main` | The branch tickets build from and merge into |
-| `maxParallel` | `3` | Tickets per `/factory run` |
+| `maxParallel` | `3` | Tickets per `/factory:run` |
 | `maxRounds` | `2` | Builds per ticket before it goes to a person |
 | `commands.setup` | `npm ci ...` | Installs dependencies in a new worktree |
 | `commands.check` | `npm run check` | Run by the stop cord and the merge queue |
 | `commands.e2e` | `npm run e2e` | Run by builders and the evaluator |
-| `commands.screenshot` | `npm run screenshot -- --out {out}` | Evaluator evidence. `{out}` is replaced with the file path. |
-| `alwaysEscalate` | `.claude/`, `factory/`, `scripts/factory/`, `package.json`, `package-lock.json` | Path prefixes that always go to a person |
+| `commands.screenshot` | `npm run screenshot -- --out {out}` | Evaluator evidence. `{out}` is replaced with the file path. `true` means no UI, and visual criteria need a test instead. |
+| `editChecks` | `*.ts`: `tsc`, `*.js` and `*.mjs`: `node --check` | Per-file checks run after every edit, keyed by glob. `{file}` is replaced with the edited path. Keep them fast. |
+| `migrations.path` | `migrations/` | Where schema migrations live. Leave out `migrations` if your project has none. |
+| `migrations.destructive` | `\b(DROP\|RENAME\|DELETE)\b` | A regular expression. A new migration that matches it goes to a person. |
+| `alwaysEscalate` | `.claude/`, `.claude-plugin/`, `plugins/`, `factory/`, `package.json`, `package-lock.json` | Path prefixes that always go to a person |
 | `maxDiffLines` | `400` | Diffs larger than this go to a person |
 
-The `model:` line at the top of each agent file picks its model. Builders use
+The `model:` line at the top of each agent file in
+[`plugins/factory/agents/`](plugins/factory/agents/) picks its model. Builders use
 sonnet because they do the most work. The spec writer, evaluator and
 approver use opus because their mistakes cost the most.
 
 `.claude/settings.json` sets `worktree.baseRef: "head"`, so new worktrees
 branch from your local `main`. That's what lets later tickets in a run build
-on top of earlier merges.
+on top of earlier merges. A plugin can't set this for you, so `/factory:init`
+writes it into your project settings, along with the permissions builders
+need.
 
 ## Cost, limits and known issues
 
@@ -496,19 +526,22 @@ on top of earlier merges.
 
 | Path | What it is |
 | --- | --- |
-| `.claude/agents/` | The four stations: `spec-writer`, `builder`, `evaluator`, `approver` |
-| `.claude/skills/factory/` | The line supervisor: `/factory run`, `board`, `approve`, `reject`, `add` |
-| `.claude/skills/factory-init/` | Fits the kit to a new repository |
-| `.claude/hooks/` | `check-edit.sh` checks every edit. `builder-gate.sh` stops a builder from finishing with failing checks. |
-| `.claude/settings.json` | Permissions, hooks, and worktrees that branch from your current `HEAD` |
+| `.claude-plugin/marketplace.json` | Makes this repository a plugin marketplace, so `claude plugin marketplace add patchy631/ai-software-factory` works |
+| `plugins/factory/` | The factory plugin |
+| `plugins/factory/agents/` | The four stations: `spec-writer`, `builder`, `evaluator`, `approver` |
+| `plugins/factory/skills/` | `/factory:run` (the line supervisor), `board`, `approve`, `reject`, `add`, and `init`, which sets up a new repository |
+| `plugins/factory/hooks/` | `hooks.json` wires `check-edit.sh`, which checks every edit, and `builder-gate.sh`, which stops a builder from finishing with failing checks |
+| `plugins/factory/bin/factory` | Puts the CLI on Claude's PATH as `factory` |
+| `plugins/factory/scripts/cli.ts` | The deterministic half: picking work, the ledger, escalation rules, merge queue, reports |
+| `plugins/factory/scripts/listen-issues.sh` | Turns GitHub issues labeled `factory` into tickets and runs them |
+| `plugins/factory/templates/` | The starting config, kaizen backlog and settings `/factory:init` copies into a repository |
+| `.claude/settings.json` | This repo's permissions, and worktrees that branch from your current `HEAD` |
 | `factory/tickets/` | The product backlog, one Markdown file per ticket |
 | `factory/specs/` | Specs written by the spec station |
 | `factory/runs/` | One JSON run record per ticket |
 | `factory/evidence/` | Evaluator screenshots (git-ignored) |
 | `factory/kaizen.md` | The backlog for improving the factory itself |
-| `factory/config.json` | Commands, parallelism, rework limit, escalation rules |
-| `scripts/factory/cli.ts` | The deterministic half: picking work, the ledger, escalation rules, merge queue, reports |
-| `scripts/factory/listen-issues.sh` | Turns GitHub issues labeled `factory` into tickets and runs them |
+| `factory/config.json` | Commands, edit checks, parallelism, rework limit, escalation rules |
 | `src/` | Paper Tracker server: HTTP API, SQLite and migrations, LLM client |
 | `public/` | Paper Tracker client: HTML, CSS tokens and components, ES module views |
 | `migrations/` | Numbered SQL schema files |

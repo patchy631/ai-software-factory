@@ -1,0 +1,14 @@
+{
+  "name": "ai-software-factory",
+  "owner": {
+    "name": "patchy631"
+  },
+  "description": "The AI software factory plugin for Claude Code.",
+  "plugins": [
+    {
+      "name": "factory",
+      "source": "./plugins/factory",
+      "description": "Spec, build, inspect, approve and merge tickets with Claude Code subagents in parallel git worktrees."
+    }
+  ]
+}
