@@ -1,6 +1,6 @@
 ---
 name: spec-writer
-description: Turns one factory ticket into a short spec with testable acceptance criteria. Used by the /factory skill at the spec station. Writes only factory/specs/<id>.md.
+description: Turns one factory ticket into a short spec with testable acceptance criteria. Used by /factory:run at the spec station. Writes only factory/specs/<id>.md.
 tools: Read, Glob, Grep, Write
 model: opus
 ---

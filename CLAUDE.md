@@ -2,7 +2,7 @@
 
 A personal research inbox for AI papers: papers come in, you triage them, read
 them, and track progress. It exists to demonstrate an AI software factory: most
-changes here are made by agents running the `/factory` skill, not by hand.
+changes here are made by agents running the factory plugin's `/factory:run`, not by hand.
 
 ## Stack
 
@@ -17,7 +17,7 @@ changes here are made by agents running the `/factory` skill, not by hand.
 - `npm run check` type checks and runs unit tests. Must pass before any commit.
 - `npm run e2e` runs Playwright tests. Set `PW_CHANNEL=chrome` to use installed Chrome.
 - `npm run screenshot -- --out <file.png> [--path '/#/paper/1706.03762'] [--width 390] [--theme dark]` renders the app to an image.
-- `npm run factory -- <command>` is the factory CLI (see `scripts/factory/cli.ts`).
+- `npm run factory -- <command>` is the factory CLI (see `plugins/factory/scripts/cli.ts`). Inside Claude Code it is also on PATH as `factory`.
 - Delete `data/papers.db` to reseed your local database.
 
 `test`, `e2e` and `screenshot` set `LLM_FIXTURES=1`, so they run offline.
@@ -57,5 +57,6 @@ e2e tests that open the reader must answer arXiv requests with `page.route` (see
 ## The factory
 
 - Tickets live in `factory/tickets/`, specs in `factory/specs/`, run records in `factory/runs/`.
-- Only the `/factory` skill writes to `factory/`, through the CLI.
+- Only the factory skills (`/factory:run`, `/factory:approve`, ...) write to `factory/`, through the CLI.
+- The factory itself is a Claude Code plugin in `plugins/factory/`: agents, skills, hooks and the CLI.
 - Builders work in git worktrees under `.claude/worktrees/` and never touch the main checkout.

@@ -1,0 +1,20 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PLUGIN_ROOT/hooks/check-edit.sh\"" }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "^(factory:)?builder$",
+        "hooks": [
+          { "type": "command", "command": "\"$CLAUDE_PLUGIN_ROOT/hooks/builder-gate.sh\"" }
+        ]
+      }
+    ]
+  }
+}

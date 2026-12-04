@@ -13,10 +13,12 @@ message=$(jq -r '.last_assistant_message // empty' <<<"$input")
 # The builder ends its report with "WORKTREE: <path>". Fall back to cwd.
 worktree=$(grep -m1 -oE '^WORKTREE: .+' <<<"$message" | sed 's/^WORKTREE: //')
 [[ -z "$worktree" ]] && worktree=$(jq -r '.cwd // empty' <<<"$input")
-[[ -z "$worktree" || ! -f "$worktree/package.json" ]] && exit 0
+[[ -z "$worktree" || ! -d "$worktree" ]] && exit 0
 
 config="$CLAUDE_PROJECT_DIR/factory/config.json"
-check_cmd=$(jq -r '.commands.check' "$config" 2>/dev/null || echo "npm run check")
+[[ -f "$config" ]] || exit 0
+check_cmd=$(jq -r '.commands.check // empty' "$config")
+[[ -z "$check_cmd" ]] && check_cmd=true
 
 counter="$worktree/.factory/gate-blocks"
 mkdir -p "$worktree/.factory"

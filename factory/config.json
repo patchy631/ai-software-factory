@@ -8,10 +8,20 @@
     "e2e": "npm run e2e",
     "screenshot": "npm run screenshot -- --out {out}"
   },
+  "editChecks": {
+    "*.ts": "test ! -d node_modules || npx --no-install tsc --noEmit -p .",
+    "*.js": "node --check {file}",
+    "*.mjs": "node --check {file}"
+  },
+  "migrations": {
+    "path": "migrations/",
+    "destructive": "\\b(DROP|RENAME|DELETE)\\b"
+  },
   "alwaysEscalate": [
     ".claude/",
+    ".claude-plugin/",
+    "plugins/",
     "factory/",
-    "scripts/factory/",
     "package.json",
     "package-lock.json"
   ],

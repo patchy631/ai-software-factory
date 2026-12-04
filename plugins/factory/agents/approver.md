@@ -1,6 +1,6 @@
 ---
 name: approver
-description: Decides whether an evaluated ticket merges automatically or goes to a human. Read-only. Used by the /factory skill at the approval gate.
+description: Decides whether an evaluated ticket merges automatically or goes to a human. Read-only. Used by /factory:run at the approval gate.
 tools: Read, Glob, Grep, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
@@ -14,7 +14,7 @@ You receive: the ticket id, the branch, the spec path, and the evaluator's verdi
 
 ## Steps
 
-1. Run `npm run -s factory -- escalation-check <branch>`. If `mustEscalate`
+1. Run `factory escalation-check <branch>`. If `mustEscalate`
    is true, the answer is ESCALATE. These rules are not yours to override.
 2. Otherwise read the diff (`git diff <default branch>...<branch>`) and the spec.
 3. ESCALATE only if one of these is true:
