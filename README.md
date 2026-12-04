@@ -1,7 +1,7 @@
 # AI Software Factory on Claude Code
 
-A working AI software factory you can run on your laptop and copy into your
-own codebase. Tickets go in one end. Specs, parallel builds, independent
+A working AI software factory you can run on your laptop and install into
+your own codebase. Tickets go in one end. Specs, parallel builds, independent
 inspection, an approval gate and a merge queue happen in between. Tested code
 lands on `main` at the other end, and a person only looks at the tickets the
 line can't settle on its own.
@@ -33,6 +33,7 @@ tickets for it.
 - [Bring the factory to your own codebase](#bring-the-factory-to-your-own-codebase)
 - [Settings you can change](#settings-you-can-change)
 - [Cost, limits and known issues](#cost-limits-and-known-issues)
+- [Troubleshooting](#troubleshooting)
 - [Repo map](#repo-map)
 
 ## What you'll learn
@@ -179,8 +180,8 @@ something the spec didn't ask for, or touches stored data, security or
 anything hard to undo. It's told not to escalate over style or taste.
 
 **6. The merge queue** merges approved branches into `main` one at a time
-with `--no-ff --no-commit`, runs `npm run check` on the result, and commits
-only if it passes. If another ticket merged first and the branches conflict,
+with `--no-ff --no-commit`, runs the check command (`npm run check` here) on
+the result, and commits only if it passes. If another ticket merged first and the branches conflict,
 the ticket goes back for one more build on top of the new `main`.
 
 Every step above is appended to `factory/runs/T-002.json`, so the full
@@ -271,6 +272,10 @@ claude --plugin-dir plugins/factory
 > /factory:run 1      # spec, build, inspect, approve and merge one ticket
 ```
 
+The line runs from your main checkout, so it must be on `main` with no
+uncommitted changes outside `factory/`. `/factory:run` checks this first and
+stops if it isn't.
+
 `--plugin-dir` loads the plugin for that session straight from this
 checkout, so a change you make to an agent or a skill applies the next time
 you start Claude Code. To install it instead, see
@@ -310,8 +315,8 @@ ls factory/evidence/T-002/         # the evaluator's screenshot
 
 A ticket marked `needs-human` comes with a reason in its run record, for
 example `touches protected path package.json` or `failed inspection 2 times`.
-Read the branch diff and the evidence screenshot, then `approve` or `reject`
-it. Rejection reasons are worth writing carefully, because they become
+Read the branch diff and the evidence screenshot, then run
+`/factory:approve <id>` or `/factory:reject <id> <reason>`. Rejection reasons are worth writing carefully, because they become
 improvements to the factory.
 
 ### Improving the factory (kaizen)
@@ -424,6 +429,12 @@ a plugin just because the project settings enable it.
 To pin a version, add a git ref to the source:
 `patchy631/ai-software-factory#<tag or commit>`.
 
+Third-party plugins don't update on their own. To pick up a newer version,
+run `claude plugin marketplace update ai-software-factory`, then
+`claude plugin update factory@ai-software-factory`, and restart Claude Code.
+Updates change the agents, skills and hooks, never your `factory/` folder or
+config.
+
 ### 3. Run `/factory:init`
 
 Open Claude Code in your repository and run `/factory:init`. It:
@@ -436,6 +447,21 @@ Open Claude Code in your repository and run `/factory:init`. It:
 - asks for three to five starter tickets, offers to commit the setup, and runs preflight
 
 Run it again any time to re-check the setup.
+
+Afterwards your repository has these new or changed files, all meant to be
+committed:
+
+```
+factory/
+  config.json          commands, edit checks, escalation rules, limits
+  kaizen.md            the backlog for improving the factory
+  tickets/  specs/  runs/  evidence/
+.claude/settings.json  the plugin, permissions, worktree.baseRef
+.gitignore             .claude/worktrees/, .factory/, factory/evidence/*
+CLAUDE.md              only if you didn't have one and accepted the offer
+```
+
+Nothing from the plugin itself is copied into your repository.
 
 ### 4. Decide what a person must see
 
@@ -463,12 +489,36 @@ looks like.
 Keep design and taste work out of the factory. The evaluator judges against
 the spec, so "make it look nicer" will pass anything.
 
+`/factory:add` files a ticket with priority 3 and no dependencies. To change
+either, edit the ticket's frontmatter in `factory/tickets/<id>.md`: a lower
+`priority` runs first, and `depends_on: [T-004]` holds a ticket until T-004
+has merged.
+
 ### 6. Start small
 
 Run `/factory:run 1` on a small, well-specified ticket. Read every station's
 output. Then raise the number. Use `/factory:board` to track how many tickets
 merge on the first build and how many need you. When those numbers get worse,
 look at the kaizen backlog.
+
+### Moving from a copied kit
+
+If you set the factory up before it was a plugin, by copying `.claude/` and
+`scripts/factory/` into your repository, move over like this, on a branch:
+
+1. Delete the copied `.claude/agents/{spec-writer,builder,evaluator,approver}.md`,
+   `.claude/skills/factory/`, `.claude/skills/factory-init/`,
+   `.claude/hooks/check-edit.sh`, `.claude/hooks/builder-gate.sh` and
+   `scripts/factory/`. Remove the two hooks from the `hooks` block of
+   `.claude/settings.json`. If you leave them, they run alongside the
+   plugin's hooks.
+2. Remove the `factory` script from `package.json` if you added it.
+3. Install the plugin (step 2) and run `/factory:init`. It keeps your
+   tickets, specs and run records and adds the new config keys
+   (`editChecks`, and `migrations` if you have migrations).
+4. If you changed the agents or skills, carry those changes into a fork of
+   the plugin (below) or into `CLAUDE.md`.
+5. Use the new command names: `/factory:run`, `/factory:board`, and so on.
 
 ### Customizing the plugin
 
@@ -487,9 +537,10 @@ Inside the plugin, agents are named `factory:spec-writer`, `factory:builder`,
 
 ## Settings you can change
 
-`factory/config.json`:
+`factory/config.json`. The second column shows this repo's values.
+`/factory:init` works out the right ones for your project.
 
-| Key | Default | What it controls |
+| Key | This repo | What it controls |
 | --- | --- | --- |
 | `defaultBranch` | `main` | The branch tickets build from and merge into |
 | `maxParallel` | `3` | Tickets per `/factory:run` |
@@ -503,6 +554,28 @@ Inside the plugin, agents are named `factory:spec-writer`, `factory:builder`,
 | `migrations.destructive` | `\b(DROP\|RENAME\|DELETE)\b` | A regular expression. A new migration that matches it goes to a person. |
 | `alwaysEscalate` | `.claude/`, `.claude-plugin/`, `plugins/`, `factory/`, `package.json`, `package-lock.json` | Path prefixes that always go to a person |
 | `maxDiffLines` | `400` | Diffs larger than this go to a person |
+
+For comparison, a small Python project with a `Makefile`, Alembic
+migrations and no UI might end up with this. Alembic files also hold the
+`downgrade()` that drops what they add, so the destructive-pattern rule would
+flag every migration. Sending the whole folder to a person is simpler:
+
+```json
+{
+  "defaultBranch": "main",
+  "maxParallel": 3,
+  "maxRounds": 2,
+  "commands": {
+    "setup": "uv sync",
+    "check": "make check",
+    "e2e": "uv run pytest tests/integration -q",
+    "screenshot": "true"
+  },
+  "editChecks": { "*.py": "uv run ruff check {file}" },
+  "alwaysEscalate": [".claude/", "factory/", ".github/", "pyproject.toml", "uv.lock", "alembic/", "app/auth/"],
+  "maxDiffLines": 400
+}
+```
 
 The `model:` line at the top of each agent file in
 [`plugins/factory/agents/`](plugins/factory/agents/) picks its model. Builders use
@@ -521,6 +594,17 @@ need.
 - **Parallel e2e runs need separate ports.** Builders run `npm run e2e` at the same time in different worktrees. The Playwright config derives the app's port from the checkout path (or `E2E_PORT`), so each worktree gets its own. Do the same for any server your tests start in your own repo.
 - **Your machine has to be on.** The factory and the GitHub listener run locally.
 - **The evaluator checks against the spec.** A vague spec produces a vague check. Most bad merges trace back to a ticket or spec that didn't say what done meant.
+
+## Troubleshooting
+
+| What you see | What to do |
+| --- | --- |
+| `/factory:run` is an unknown command | The plugin isn't loaded. Check `claude plugin list`, or start Claude Code with `--plugin-dir plugins/factory` in this repo. |
+| `factory/config.json not found. Run /factory:init` | The repository isn't set up yet. Run `/factory:init`. |
+| Preflight says the checkout is on the wrong branch or has uncommitted changes | Switch to the default branch and commit or stash your work. The line merges into your main checkout, so it must start clean. |
+| Builders stop for permission prompts | Add the commands they run to `permissions.allow` in `.claude/settings.json`. `/factory:init` adds the ones it found, but a new tool needs a new rule. |
+| Every edit fails the edit check before dependencies are installed | Make the `editChecks` command pass quietly without dependencies, for example `test ! -d node_modules \|\| npx --no-install tsc --noEmit -p .`. |
+| A builder finishes with failing checks and the line didn't stop it | Make sure the plugin is enabled in that session and you haven't kept an old copy of `builder-gate.sh` in `.claude/settings.json` (see [Moving from a copied kit](#moving-from-a-copied-kit)). |
 
 ## Repo map
 
