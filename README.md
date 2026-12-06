@@ -1,5 +1,7 @@
 # AI Software Factory on Claude Code
 
+![Tickets enter a factory drawn as a code editor window with four stations, spec-writer.md, builder.md, evaluator.md and approver.md, checked code merges into main, and a rejected ticket drops into a needs-human tray](docs/images/banner.png)
+
 A working AI software factory you can run on your laptop and install into
 your own codebase. Tickets go in one end. Specs, parallel builds, independent
 inspection, an approval gate and a merge queue happen in between. Tested code
