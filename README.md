@@ -1,6 +1,29 @@
-# AI Software Factory on Claude Code
+<p align="center">
+  <img src="docs/images/banner.png" alt="Tickets enter a factory drawn as a code editor window with four stations, spec-writer.md, builder.md, evaluator.md and approver.md, checked code merges into main, and a rejected ticket drops into a needs-human tray" width="100%">
+</p>
 
-![Tickets enter a factory drawn as a code editor window with four stations, spec-writer.md, builder.md, evaluator.md and approver.md, checked code merges into main, and a rejected ticket drops into a needs-human tray](docs/images/banner.png)
+<h1 align="center">AI Software Factory on Claude Code</h1>
+
+<p align="center">
+  Tickets go in, tested code lands on <code>main</code>, and you only review what the line can't settle on its own.<br>
+  Built from plain Claude Code parts: subagents, skills, hooks and git worktrees, packaged as one plugin.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/patchy631/ai-software-factory?color=blue"></a>
+  <a href="https://github.com/patchy631/ai-software-factory/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/patchy631/ai-software-factory?logo=github"></a>
+  <a href="https://github.com/patchy631/ai-software-factory/network/members"><img alt="GitHub forks" src="https://img.shields.io/github/forks/patchy631/ai-software-factory?logo=github"></a>
+  <a href="https://github.com/patchy631/ai-software-factory/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/patchy631/ai-software-factory"></a>
+  <a href="plugins/factory/"><img alt="Claude Code plugin" src="https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=claude&logoColor=white"></a>
+  <a href="#requirements"><img alt="Node 22.18 or later" src="https://img.shields.io/badge/node-%3E%3D22.18-339933?logo=node.js&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="#get-started">Get started</a> ·
+  <a href="#how-the-line-works">How the line works</a> ·
+  <a href="#bring-the-factory-to-your-own-codebase">Use it in your codebase</a> ·
+  <a href="#troubleshooting">Troubleshooting</a>
+</p>
 
 A working AI software factory you can run on your laptop and install into
 your own codebase. Tickets go in one end. Specs, parallel builds, independent
@@ -637,4 +660,4 @@ need.
 
 ## License
 
-MIT
+[MIT](LICENSE)
