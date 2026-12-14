@@ -1,0 +1,89 @@
+// Writes. Each is one graph commit. Ticket rows change only on main; ticket
+// branches only insert events, notes and evidence (see schema.pg).
+//
+// There is no null literal: the `$none`/`$never` parameters are left out of
+// --params so they bind to null.
+
+// The claim is one conditional update on one row: of several runs racing for
+// the same ticket, exactly one matches. A lost race affects 0 nodes.
+query claim($id: String, $who: String, $lease: DateTime) @description("Claim an open, unclaimed ticket. Affects 0 nodes when another holder has it.") {
+    update Ticket set { assignee: $who, lease_expires_at: $lease, updated_at: now() }
+    where slug = $id and status = "open" and (assignee is null or assignee = $who)
+}
+
+query renew($id: String, $who: String, $lease: DateTime) @description("Extend the lease on a ticket the holder claimed.") {
+    update Ticket set { lease_expires_at: $lease, updated_at: now() }
+    where slug = $id and assignee = $who
+}
+
+query release($id: String, $who: String, $none: String?, $never: DateTime?) @description("Give back a claim the holder has.") {
+    update Ticket set { assignee: $none, lease_expires_at: $never, updated_at: now() }
+    where slug = $id and assignee = $who
+}
+
+query release_any($id: String, $none: String?, $never: DateTime?) @description("Clear a ticket's claim whoever holds it. For a person.") {
+    update Ticket set { assignee: $none, lease_expires_at: $never, updated_at: now() }
+    where slug = $id and assignee is not null
+}
+
+query reclaim_expired($none: String?, $never: DateTime?) @description("Reopen every unfinished ticket whose lease has run out.") {
+    update Ticket set { status: "open", assignee: $none, lease_expires_at: $never, updated_at: now() }
+    where lease_expires_at < now() and status != "merged" and status != "rejected" and status != "needs-human"
+}
+
+// A status change and its event, one commit. The CLI runs it with --if-commit
+// set to the commit it read the ticket at, so it is a compare-and-set.
+query set_status($id: String, $status: String, $lease: DateTime?, $branch: String?,
+                 $ev: String, $stage: String, $actor: String?, $at: DateTime, $data: String)
+    @description("Change a ticket's status, renew its lease and record the event.") {
+    update Ticket set { status: $status, lease_expires_at: $lease, branch: $branch, updated_at: now() } where slug = $id
+    insert Event { slug: $ev, stage: $stage, actor: $actor, at: $at, data: $data }
+    insert EventOf { from: $ev, to: $id }
+}
+
+// Leaving the line (needs-human, merged, rejected) ends the claim and closes the run.
+query set_status_final($id: String, $status: String, $branch: String?, $outcome: String,
+                       $ev: String, $stage: String, $actor: String?, $at: DateTime, $data: String,
+                       $none: String?, $never: DateTime?)
+    @description("Move a ticket off the line, clear its claim, close its run and record the event.") {
+    update Ticket set { status: $status, assignee: $none, lease_expires_at: $never, branch: $branch, updated_at: now() } where slug = $id
+    update Run set { finished_at: $at, outcome: $outcome } where slug = $id
+    insert Event { slug: $ev, stage: $stage, actor: $actor, at: $at, data: $data }
+    insert EventOf { from: $ev, to: $id }
+}
+
+query open_run($id: String, $title: String, $at: DateTime) @description("Start a ticket's run record.") {
+    insert Run { slug: $id, title: $title, started_at: $at }
+    insert RunOf { from: $id, to: $id }
+}
+
+query record_event($id: String, $ev: String, $stage: String, $actor: String?, $at: DateTime, $data: String)
+    @description("Record a run event on a ticket.") {
+    insert Event { slug: $ev, stage: $stage, actor: $actor, at: $at, data: $data }
+    insert EventOf { from: $ev, to: $id }
+}
+
+query add_note($id: String, $note: String, $kind: String, $body: String, $actor: String?, $at: DateTime)
+    @description("Record a note, or an issue found while working, on a ticket.") {
+    insert Note { slug: $note, kind: $kind, body: $body, actor: $actor, at: $at }
+    insert NoteOn { from: $note, to: $id }
+}
+
+query add_evidence($id: String, $ev: String, $path: String, $caption: String?, $actor: String?, $at: DateTime)
+    @description("Record the path of a piece of evidence for a ticket.") {
+    insert Evidence { slug: $ev, path: $path, caption: $caption, actor: $actor, at: $at }
+    insert EvidenceOf { from: $ev, to: $id }
+}
+
+query put_spec($id: String, $body: String) @description("Store or replace a ticket's spec.") {
+    insert Spec { slug: $id, body: $body, updated_at: now() }
+    insert SpecOf { from: $id, to: $id }
+}
+
+query link_depends_on($id: String, $on: String) @description("The ticket waits for another to merge.") {
+    insert DependsOn { from: $id, to: $on }
+}
+
+query link_discovered_from($id: String, $from: String) @description("The ticket was filed from an issue found on another ticket.") {
+    insert DiscoveredFrom { from: $id, to: $from }
+}

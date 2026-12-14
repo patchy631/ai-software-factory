@@ -57,6 +57,7 @@ tickets for it.
 - [The workpiece: Paper Tracker](#the-workpiece-paper-tracker)
 - [Bring the factory to your own codebase](#bring-the-factory-to-your-own-codebase)
 - [Settings you can change](#settings-you-can-change)
+- [Optional: shared state with Omnigraph](#optional-shared-state-with-omnigraph)
 - [Cost, limits and known issues](#cost-limits-and-known-issues)
 - [Troubleshooting](#troubleshooting)
 - [Repo map](#repo-map)
@@ -579,6 +580,7 @@ Inside the plugin, agents are named `factory:spec-writer`, `factory:builder`,
 | `migrations.destructive` | `\b(DROP\|RENAME\|DELETE)\b` | A regular expression. A new migration that matches it goes to a person. |
 | `alwaysEscalate` | `.claude/`, `.claude-plugin/`, `plugins/`, `factory/`, `package.json`, `package-lock.json` | Path prefixes that always go to a person |
 | `maxDiffLines` | `400` | Diffs larger than this go to a person |
+| `state` | not set (files) | Where the ledger lives. See [Optional: shared state with Omnigraph](#optional-shared-state-with-omnigraph). |
 
 For comparison, a small Python project with a `Makefile`, Alembic
 migrations and no UI might end up with this. Alembic files also hold the
@@ -613,6 +615,79 @@ on top of earlier merges. A plugin can't set this for you, so `/factory:init`
 writes it into your project settings, along with the permissions builders
 need.
 
+## Optional: shared state with Omnigraph
+
+By default the ledger is files: tickets, specs and run records under
+`factory/`, committed to git, written only by the supervisor. The factory
+can keep that ledger in an [Omnigraph](https://github.com/ModernRelay/omnigraph)
+graph instead. Git still holds the code, and builders still work in git
+worktrees. The graph holds tickets, specs, run events, notes and the paths of
+evidence files, nothing else.
+
+**What it adds**
+
+- **Atomic claims with leases.** `/factory:run` claims each ticket before any
+  station starts on it, so two runs (two terminals, or the GitHub listener and
+  you) never build the same ticket. A run that dies leaves a lease that runs
+  out, and `factory reclaim` reopens the ticket.
+- **A graph branch per ticket.** `ticket/<id>` opens when the build starts.
+  Builders and the evaluator record their own notes, discovered issues, check
+  results and evidence paths there with `factory note`, `factory event` and
+  `factory evidence`. The supervisor stays the only agent that changes status.
+- **A merge order for two records.** The merge queue checks the graph branch
+  for conflicts, merges the code, then merges the graph branch. A conflict
+  sends the ticket to a person with the conflicting rows attached and keeps
+  the branch; nothing is dropped.
+- **Who wrote what.** Every graph commit has an actor, and `factory history`
+  lists them. The run record keeps each agent's commits after the branch merges.
+- **Permissions per role (served mode).** With `omnigraph-server`, each agent
+  role gets its own token and a policy keeps builders and the evaluator off
+  `main`, and lets only the approver or a person merge.
+
+**When files are enough.** One person running one line at a time, who wants
+the ledger in plain git diffs, needs none of this. The files backend stays the
+default and behaves exactly as before.
+
+**How to switch.** Install the CLI at the pinned version
+(`brew install ModernRelay/tap/omnigraph`, then `omnigraph --version` should
+print 0.18.1), set the backend in `factory/config.json`, and load the files:
+
+```json
+"state": { "backend": "omnigraph", "omnigraph": { "target": "factory/state.omni" } }
+```
+
+```bash
+factory state init      # creates the git-ignored graph from factory/omnigraph/schema.pg
+factory state import    # tickets, dependencies, specs and run records
+factory preflight
+```
+
+`/factory:init` asks which backend you want and does this for a new
+repository. `factory state export --out <dir>` writes everything back as
+files. Served mode is set up in
+[`factory/omnigraph/README.md`](factory/omnigraph/README.md).
+
+**Limits**
+
+- One more tool to install and keep at the pinned version. Omnigraph is young
+  and changes between minor versions; `preflight` warns when yours differs.
+- A local graph has no permissions: `--as` only labels commits. Roles are
+  enforced only in served mode, which needs the server, an HTTPS gateway in
+  front of it and a token per role. Inside one Claude Code session every
+  subagent can read every token, so a real boundary needs each role in its own
+  process.
+- With the Omnigraph backend, `factory/tickets` and `factory/runs` stop being
+  updated; read them with `factory show` and `factory board`, or export.
+- Git and the graph are two commits, not one transaction. The merge order
+  covers the gap: a graph conflict found after the code merged leaves the
+  ticket with a person, and re-running the merge only merges the graph.
+- Each factory command makes a few Omnigraph calls (about 75 ms per read and
+  140 ms per write on a laptop).
+
+The design and the verified behavior are in
+[`docs/omnigraph-design.md`](docs/omnigraph-design.md) and
+[`docs/omnigraph-notes.md`](docs/omnigraph-notes.md).
+
 ## Cost, limits and known issues
 
 - **Usage.** Every station is a Claude Code session or subagent, and they all draw from the same plan and usage limits. Three tickets in parallel means at least twelve agent sessions, more when a ticket goes back for rework. Headless runs record an estimated cost in `factory/runs/<id>.claude.json`, which `report` shows.
@@ -643,14 +718,17 @@ need.
 | `plugins/factory/bin/factory` | Puts the CLI on Claude's PATH as `factory` |
 | `plugins/factory/scripts/cli.ts` | The deterministic half: picking work, the ledger, escalation rules, merge queue, reports |
 | `plugins/factory/scripts/listen-issues.sh` | Turns GitHub issues labeled `factory` into tickets and runs them |
-| `plugins/factory/templates/` | The starting config, kaizen backlog and settings `/factory:init` copies into a repository |
+| `plugins/factory/templates/` | The starting config, kaizen backlog and settings `/factory:init` copies into a repository, and `omnigraph/` for the optional Omnigraph ledger |
+| `plugins/factory/scripts/ledger-*.ts` | The ledger behind the CLI: files (default) or Omnigraph |
+| `plugins/factory/test/` | Tests for both ledger backends (`npm run test:factory`) |
 | `.claude/settings.json` | This repo's permissions, and worktrees that branch from your current `HEAD` |
 | `factory/tickets/` | The product backlog, one Markdown file per ticket |
 | `factory/specs/` | Specs written by the spec station |
 | `factory/runs/` | One JSON run record per ticket |
 | `factory/evidence/` | Evaluator screenshots (git-ignored) |
 | `factory/kaizen.md` | The backlog for improving the factory itself |
-| `factory/config.json` | Commands, edit checks, parallelism, rework limit, escalation rules |
+| `factory/config.json` | Commands, edit checks, parallelism, rework limit, escalation rules, ledger backend |
+| `factory/omnigraph/` | Schema, queries, pinned version and served-mode policy for the optional Omnigraph ledger |
 | `src/` | Paper Tracker server: HTTP API, SQLite and migrations, LLM client |
 | `public/` | Paper Tracker client: HTML, CSS tokens and components, ES module views |
 | `migrations/` | Numbered SQL schema files |

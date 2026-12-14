@@ -1,0 +1,60 @@
+# Who may do what to the factory's ledger, when it is served. Each agent role
+# gets its own bearer token; the token selects the actor and this policy
+# decides. Modelled on the agent-ops cookbook (omnigraph-cookbooks/agent-ops).
+#
+# main is protected. The supervisor keeps the ledger on main (claims, status,
+# merge results). Builders and the evaluator write their notes, events and
+# evidence paths only on unprotected branches, which in practice means their
+# ticket branch, ticket/<id>. Only the approver (carrying out its MERGE
+# decision in the merge queue) or a person merges a ticket branch into main.
+#
+# What this policy cannot enforce:
+# - Which ticket branch a builder writes. `branch_scope: unprotected` covers
+#   every branch except main. Every commit records its actor, and the factory
+#   CLI writes only to the ticket's own branch.
+# - Which types the supervisor changes on main. `change` covers the whole graph.
+# - Token separation inside one Claude Code session. Subagents share the
+#   session's environment, so a token there is readable by every agent. Give
+#   each role its own process and only its own token for a real boundary.
+version: 1
+groups:
+  everyone: [supervisor, builder, evaluator, approver, person]
+  ledger: [supervisor, person]
+  workers: [builder, evaluator]
+  mergers: [approver, person]
+  admins: [person]
+protected_branches: [main]
+rules:
+  - id: read-everything
+    allow:
+      actors: { group: everyone }
+      actions: [read, export]
+      branch_scope: any
+  - id: invoke-stored-queries
+    allow:
+      actors: { group: everyone }
+      actions: [invoke_query]
+  - id: ledger-on-any-branch
+    allow:
+      actors: { group: ledger }
+      actions: [change]
+      branch_scope: any
+  - id: workers-on-ticket-branches
+    allow:
+      actors: { group: workers }
+      actions: [change]
+      branch_scope: unprotected
+  - id: ledger-opens-ticket-branches
+    allow:
+      actors: { group: ledger }
+      actions: [branch_create, branch_delete]
+      target_branch_scope: any
+  - id: mergers-merge-ticket-branches
+    allow:
+      actors: { group: mergers }
+      actions: [branch_merge, branch_delete]
+      target_branch_scope: any
+  - id: people-change-the-schema
+    allow:
+      actors: { group: admins }
+      actions: [schema_apply]

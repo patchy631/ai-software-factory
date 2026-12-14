@@ -66,12 +66,29 @@ config.
   paths to `alwaysEscalate`.
 - **maxDiffLines**: keep 400 unless the user says otherwise.
 
+### Where the ledger lives
+
+Ask the user once: **files** (the default) or **Omnigraph**.
+
+- **files** keeps tickets and run records as Markdown and JSON under
+  `factory/`, committed to git. Nothing else to install. Right for one person
+  running one line at a time.
+- **Omnigraph** keeps tickets, specs, run events, notes and evidence paths in a
+  local Omnigraph graph (`factory/state.omni`, git-ignored). It adds atomic
+  claims so several runs can share the line, a graph branch per ticket for the
+  agents' notes, and a record of who wrote what. Git still holds the code and
+  the worktrees. It needs the `omnigraph` CLI at the version in
+  `templates/omnigraph/VERSION` (`brew install ModernRelay/tap/omnigraph`);
+  check with `omnigraph --version` and stop if it is missing.
+
 ## 4. Show the plan, then write it
 
 Show the user, in one message, the config you are about to write and every
 file you will create or change. Ask once for confirmation, then:
 
-1. Write `factory/config.json`, starting from `templates/config.json`.
+1. Write `factory/config.json`, starting from `templates/config.json`. For
+   Omnigraph, add
+   `"state": {"backend": "omnigraph", "omnigraph": {"target": "factory/state.omni"}}`.
 2. Create `factory/tickets/`, `factory/specs/`, `factory/runs/` and
    `factory/evidence/`, each with a `.gitkeep`. Copy `templates/kaizen.md` to
    `factory/kaizen.md` if it doesn't exist.
@@ -81,8 +98,15 @@ file you will create or change. Ask once for confirmation, then:
    `Bash(cargo *)`) so builders don't stop for prompts. Keep every existing
    entry and never remove a `deny` rule.
 4. Make sure `.gitignore` contains `.claude/worktrees/`, `.factory/`,
-   `factory/evidence/*` and `!factory/evidence/.gitkeep`.
-5. If there is no `CLAUDE.md`, offer to write a short one with the stack, the
+   `factory/evidence/*` and `!factory/evidence/.gitkeep`, and for Omnigraph
+   also `factory/*.omni/`.
+5. For Omnigraph only: copy `templates/omnigraph/` to `factory/omnigraph/`
+   (schema, queries, pinned version, and the served-mode cluster and policy),
+   then run `factory state init` to create the graph and apply the schema, and
+   `factory state import` to load any tickets already under `factory/`.
+   Served mode, with a token per agent role, is optional and described in
+   `factory/omnigraph/README.md`; do not set it up unless the user asks.
+6. If there is no `CLAUDE.md`, offer to write a short one with the stack, the
    commands, the layout and the conventions a builder must follow. Every
    station reads it. If one exists, check it names the commands and suggest
    additions instead of rewriting it.

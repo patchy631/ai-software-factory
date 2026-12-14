@@ -1,0 +1,149 @@
+// Reads. Readiness is derived here on every read, never stored.
+
+query ready() @description("Tickets a run can claim now: open, unclaimed, and every dependency merged. Highest priority first.") {
+    match {
+        $t: Ticket { status: "open" }
+        $t.assignee is null
+        not { $t dependsOn $d  $d.status != "merged" }
+    }
+    return { $t.slug as id, $t.title as title, $t.kind as type, $t.priority as priority }
+    order { $t.priority asc, $t.slug asc }
+    limit 500
+}
+
+query waiting_on() @description("Open tickets and each unmerged ticket they wait on.") {
+    match {
+        $t: Ticket { status: "open" }
+        $t dependsOn $d
+        $d.status != "merged"
+    }
+    return { $t.slug as id, $d.slug as waits_on }
+    order { $t.slug asc, $d.slug asc }
+}
+
+query board() @description("Every ticket with its status, claim and live branch.") {
+    match { $t: Ticket }
+    return { $t.slug as id, $t.title as title, $t.status as status, $t.priority as priority,
+             $t.assignee as assignee, $t.lease_expires_at as lease_expires_at, $t.branch as branch }
+    order { $t.slug asc }
+    limit 10000
+}
+
+query ticket($id: String) @description("One ticket, every field.") {
+    match { $t: Ticket { slug: $id } }
+    return { $t.slug as id, $t.title as title, $t.status as status, $t.kind as type, $t.priority as priority,
+             $t.source as source, $t.body as body, $t.assignee as assignee,
+             $t.lease_expires_at as lease_expires_at, $t.branch as branch,
+             $t.created_at as created_at, $t.updated_at as updated_at }
+}
+
+query tickets() @description("Every ticket, every field, for export.") {
+    match { $t: Ticket }
+    return { $t.slug as id, $t.title as title, $t.status as status, $t.kind as type, $t.priority as priority,
+             $t.source as source, $t.body as body, $t.assignee as assignee,
+             $t.lease_expires_at as lease_expires_at, $t.branch as branch,
+             $t.created_at as created_at, $t.updated_at as updated_at }
+    order { $t.slug asc }
+    limit 10000
+}
+
+query depends_on() @description("Every dependency link: id waits for depends_on.") {
+    match { $a: Ticket  $a dependsOn $b }
+    return { $a.slug as id, $b.slug as depends_on }
+    order { $a.slug asc, $b.slug asc }
+    limit 100000
+}
+
+query discovered_from() @description("Every ticket filed from an issue found on another ticket.") {
+    match { $a: Ticket  $a discoveredFrom $b }
+    return { $a.slug as id, $b.slug as discovered_from }
+    order { $a.slug asc }
+    limit 100000
+}
+
+query spec($id: String) @description("A ticket's spec.") {
+    match { $t: Ticket { slug: $id }  $s specOf $t }
+    return { $s.body as body, $s.updated_at as updated_at }
+}
+
+query specs() @description("Every spec, for export.") {
+    match { $t: Ticket  $s specOf $t }
+    return { $t.slug as id, $s.body as body }
+    order { $t.slug asc }
+    limit 10000
+}
+
+query run($id: String) @description("A ticket's run header.") {
+    match { $t: Ticket { slug: $id }  $r runOf $t }
+    return { $r.title as title, $r.started_at as started_at, $r.finished_at as finished_at, $r.outcome as outcome }
+}
+
+query runs() @description("Every run header, for export and the yield report.") {
+    match { $t: Ticket  $r runOf $t }
+    return { $t.slug as id, $r.title as title, $r.started_at as started_at,
+             $r.finished_at as finished_at, $r.outcome as outcome }
+    order { $t.slug asc }
+    limit 10000
+}
+
+query events($id: String) @description("A ticket's run events, oldest first.") {
+    match { $t: Ticket { slug: $id }  $e eventOf $t }
+    return { $e.slug as slug, $e.stage as stage, $e.actor as actor, $e.at as at, $e.data as data }
+    order { $e.at asc, $e.slug asc }
+    limit 100000
+}
+
+query all_events() @description("Every run event, for export and the yield report.") {
+    match { $t: Ticket  $e eventOf $t }
+    return { $t.slug as id, $e.slug as slug, $e.stage as stage, $e.actor as actor, $e.at as at, $e.data as data }
+    order { $t.slug asc, $e.at asc, $e.slug asc }
+    limit 1000000
+}
+
+query notes($id: String) @description("Notes and discovered issues recorded on a ticket, oldest first.") {
+    match { $t: Ticket { slug: $id }  $n noteOn $t }
+    return { $n.slug as slug, $n.kind as kind, $n.body as body, $n.actor as actor, $n.at as at }
+    order { $n.at asc, $n.slug asc }
+    limit 100000
+}
+
+query all_notes() @description("Every note, for export.") {
+    match { $t: Ticket  $n noteOn $t }
+    return { $t.slug as id, $n.slug as slug, $n.kind as kind, $n.body as body, $n.actor as actor, $n.at as at }
+    order { $t.slug asc, $n.at asc, $n.slug asc }
+    limit 1000000
+}
+
+query open_issues() @description("Issues agents discovered that nobody has filed as a ticket yet.") {
+    match {
+        $n: Note { kind: "issue" }
+        $n noteOn $t
+    }
+    return { $t.slug as id, $n.slug as slug, $n.body as body, $n.actor as actor, $n.at as at }
+    order { $n.at asc }
+    limit 10000
+}
+
+query evidence($id: String) @description("Evidence paths recorded for a ticket, oldest first.") {
+    match { $t: Ticket { slug: $id }  $v evidenceOf $t }
+    return { $v.slug as slug, $v.path as path, $v.caption as caption, $v.actor as actor, $v.at as at }
+    order { $v.at asc, $v.slug asc }
+    limit 100000
+}
+
+query all_evidence() @description("Every evidence path, for export.") {
+    match { $t: Ticket  $v evidenceOf $t }
+    return { $t.slug as id, $v.slug as slug, $v.path as path, $v.caption as caption, $v.actor as actor, $v.at as at }
+    order { $t.slug asc, $v.at asc, $v.slug asc }
+    limit 1000000
+}
+
+query expired_leases() @description("Claimed tickets whose lease has run out.") {
+    match {
+        $t: Ticket
+        $t.lease_expires_at < now()
+    }
+    return { $t.slug as id, $t.status as status, $t.assignee as assignee, $t.lease_expires_at as lease_expires_at }
+    order { $t.lease_expires_at asc }
+    limit 10000
+}

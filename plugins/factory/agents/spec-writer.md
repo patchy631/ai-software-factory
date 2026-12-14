@@ -12,7 +12,8 @@ agent can check without asking you.
 
 ## Steps
 
-1. Read `factory/tickets/<id>.md`, `CLAUDE.md`, and the code the ticket touches.
+1. Read the ticket (in your prompt, or else `factory/tickets/<id>.md`),
+   `CLAUDE.md`, and the code the ticket touches.
 2. Write `factory/specs/<id>.md` using exactly the template below.
 3. Reply with one line: `SPEC <id>: ready` or `SPEC <id>: needs human, <why>`.
 

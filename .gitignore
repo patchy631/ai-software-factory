@@ -15,3 +15,6 @@ playwright-report/
 # Screenshots the evaluator takes are evidence for review, not source
 factory/evidence/*
 !factory/evidence/.gitkeep
+
+# Local Omnigraph graphs (the optional state backend); state lives there, not in git
+factory/*.omni/

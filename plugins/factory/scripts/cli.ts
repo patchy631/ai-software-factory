@@ -10,73 +10,36 @@
 //   next [n]                        JSON list of up to n tickets ready to start
 //   show <id>                       print a ticket, its spec, and its run record
 //   set <id> <status> [note]        move a ticket to a new status
-//   add --title <t> [--body <b>] [--body-file <f>] [--source <s>] [--type <t>]
+//   add --title <t> [--body <b>] [--body-file <f>] [--source <s>] [--type <t>] [--discovered-from <id>]
 //   log <id> <stage> [json]         append an event to the ticket's run record
 //   escalation-check <branch>       hard rules the approver must respect (JSON)
 //   merge <id> <branch>             merge one approved branch (the merge queue)
 //   commit-ledger [message]         commit changes under factory/
 //   report                          yield, rework and escalation numbers
+//   claim <id> [--holder h] [--lease minutes]   take a ticket for this run (exit 5 if held)
+//   release <id> [--holder h]       give a claim back
+//   reclaim                         reopen tickets whose claim lease ran out
+//   note <id> [--kind issue] <text> record a note or a discovered issue
+//   event <id> <stage> [json]       record an event (agents; `log` is the supervisor's)
+//   evidence <id> <path> [caption]  record where a piece of evidence is
+//   history [id]                    who changed the ledger, and when
+//   backend                         which state backend this repository uses
+//   state init|import|export [--out dir]   create, fill or leave an Omnigraph graph
 //
-import { execFileSync, execSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+// Every command takes --as <supervisor|builder|evaluator|approver|person>.
+// The state backend is set in factory/config.json ("state"); files is the default.
+import { execSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { FilesLedger } from "./ledger-files.ts";
+import { OmnigraphLedger } from "./ledger-omnigraph.ts";
+import { Exit, STATUSES, type Config, type Ledger, type Status } from "./ledger.ts";
+import { OmnigraphError } from "./omnigraph.ts";
+import { git, ROOT } from "./util.ts";
 
-const ROOT = execFileSync("git", ["rev-parse", "--show-toplevel"], { encoding: "utf8" }).trim();
 const FACTORY = join(ROOT, "factory");
-const TICKETS = join(FACTORY, "tickets");
-const SPECS = join(FACTORY, "specs");
 const RUNS = join(FACTORY, "runs");
-
-const STATUSES = [
-  "ready",
-  "specced",
-  "building",
-  "reviewing",
-  "approved",
-  "needs-human",
-  "merged",
-  "rejected",
-] as const;
-type Status = (typeof STATUSES)[number];
-const TERMINAL: Status[] = ["merged", "rejected"];
-
-interface Config {
-  defaultBranch: string;
-  maxParallel: number;
-  maxRounds: number;
-  commands: { setup: string; check: string; e2e: string; screenshot: string };
-  alwaysEscalate: string[];
-  maxDiffLines: number;
-  migrations?: { path: string; destructive: string };
-}
-
-interface Ticket {
-  id: string;
-  title: string;
-  status: Status;
-  type: string;
-  priority: number;
-  depends_on: string[];
-  source: string;
-  body: string;
-  file: string;
-}
-
-interface RunEvent {
-  at: string;
-  stage: string;
-  [key: string]: unknown;
-}
-
-interface RunRecord {
-  ticket: string;
-  title: string;
-  startedAt: string;
-  finishedAt?: string;
-  outcome?: string;
-  events: RunEvent[];
-}
 
 const CONFIG_PATH = join(FACTORY, "config.json");
 if (!existsSync(CONFIG_PATH)) {
@@ -85,107 +48,34 @@ if (!existsSync(CONFIG_PATH)) {
 }
 const config = JSON.parse(readFileSync(CONFIG_PATH, "utf8")) as Config;
 
-// ---------- tickets ----------
-
-function parseTicket(file: string): Ticket {
-  const raw = readFileSync(file, "utf8");
-  const match = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
-  if (!match) throw new Error(`${file} has no frontmatter`);
-  const fields: Record<string, string> = {};
-  for (const line of match[1].split("\n")) {
-    const kv = line.match(/^(\w+):\s*(.*)$/);
-    if (kv) fields[kv[1]] = kv[2].trim();
+// --as <actor> may appear anywhere; it names who is writing.
+const argv = process.argv.slice(2);
+let actor = process.env.FACTORY_ACTOR || "person";
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === "--as" && argv[i + 1]) {
+    actor = argv[i + 1];
+    argv.splice(i, 2);
+    break;
   }
-  const deps = (fields.depends_on ?? "[]").replace(/[[\]]/g, "").split(",").map((s) => s.trim()).filter(Boolean);
-  return {
-    id: fields.id,
-    title: fields.title,
-    status: (fields.status ?? "ready") as Status,
-    type: fields.type ?? "feature",
-    priority: Number(fields.priority ?? 5),
-    depends_on: deps,
-    source: fields.source ?? "manual",
-    body: match[2].trim(),
-    file,
-  };
-}
-
-function writeTicket(t: Ticket): void {
-  const front = [
-    "---",
-    `id: ${t.id}`,
-    `title: ${t.title}`,
-    `status: ${t.status}`,
-    `type: ${t.type}`,
-    `priority: ${t.priority}`,
-    `depends_on: [${t.depends_on.join(", ")}]`,
-    `source: ${t.source}`,
-    "---",
-    "",
-  ].join("\n");
-  writeFileSync(t.file, `${front}${t.body}\n`);
-}
-
-function allTickets(): Ticket[] {
-  if (!existsSync(TICKETS)) return [];
-  return readdirSync(TICKETS)
-    .filter((f) => f.endsWith(".md"))
-    .map((f) => parseTicket(join(TICKETS, f)))
-    .sort((a, b) => a.id.localeCompare(b.id));
-}
-
-function getTicket(id: string): Ticket {
-  const t = allTickets().find((x) => x.id === id);
-  if (!t) fail(`unknown ticket ${id}`);
-  return t;
-}
-
-// ---------- run records ----------
-
-function runPath(id: string): string {
-  return join(RUNS, `${id}.json`);
-}
-
-function readRun(t: Ticket): RunRecord {
-  const p = runPath(t.id);
-  if (existsSync(p)) return JSON.parse(readFileSync(p, "utf8")) as RunRecord;
-  return { ticket: t.id, title: t.title, startedAt: now(), events: [] };
-}
-
-function appendEvent(t: Ticket, stage: string, data: Record<string, unknown> = {}): void {
-  const run = readRun(t);
-  run.events.push({ at: now(), stage, ...data });
-  if (TERMINAL.includes(t.status) || stage === "needs-human") {
-    run.outcome = t.status === "merged" || t.status === "rejected" ? t.status : "needs-human";
-    run.finishedAt = now();
+  if (argv[i].startsWith("--as=")) {
+    actor = argv[i].slice(5);
+    argv.splice(i, 1);
+    break;
   }
-  writeFileSync(runPath(t.id), `${JSON.stringify(run, null, 2)}\n`);
+}
+
+const backend = config.state?.backend ?? "files";
+let cachedLedger: Ledger | undefined;
+function ledger(): Ledger {
+  cachedLedger ??= backend === "omnigraph" ? new OmnigraphLedger(config, actor) : new FilesLedger();
+  return cachedLedger;
 }
 
 // ---------- git helpers ----------
 
-function git(args: string[], opts: { allowFail?: boolean } = {}): { ok: boolean; out: string } {
-  try {
-    const out = execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    return { ok: true, out: out.trimEnd() };
-  } catch (err) {
-    if (!opts.allowFail) throw err;
-    const e = err as { stdout?: string; stderr?: string };
-    return { ok: false, out: `${e.stdout ?? ""}${e.stderr ?? ""}`.trim() };
-  }
-}
-
 function dirtyOutsideFactory(): string[] {
   const lines = git(["status", "--porcelain"]).out.split("\n").filter(Boolean);
   return lines.map((l) => l.slice(3)).filter((p) => !p.startsWith("factory/"));
-}
-
-function commitLedger(message: string): boolean {
-  git(["add", "factory"]);
-  const staged = git(["diff", "--cached", "--quiet"], { allowFail: true });
-  if (staged.ok) return false;
-  git(["commit", "-m", message, "--no-verify"]);
-  return true;
 }
 
 // ---------- commands ----------
@@ -200,56 +90,45 @@ function preflight(): void {
     problems.push(`dependencies missing, run: ${config.commands.setup}`);
   const ignore = existsSync(join(ROOT, ".gitignore")) ? readFileSync(join(ROOT, ".gitignore"), "utf8") : "";
   if (!ignore.includes(".claude/worktrees")) problems.push("add .claude/worktrees/ to .gitignore");
+  problems.push(...ledger().preflightProblems());
+  const extra = backend === "files" ? {} : ledger().info();
   if (problems.length) {
-    console.log(JSON.stringify({ ok: false, problems }, null, 2));
+    console.log(JSON.stringify({ ok: false, problems, ...extra }, null, 2));
     process.exit(1);
   }
-  console.log(JSON.stringify({ ok: true, branch, maxParallel: config.maxParallel, maxRounds: config.maxRounds }));
+  console.log(JSON.stringify({ ok: true, branch, maxParallel: config.maxParallel, maxRounds: config.maxRounds, ...extra }));
 }
 
 function board(): void {
-  const tickets = allTickets();
-  for (const status of STATUSES) {
-    const group = tickets.filter((t) => t.status === status);
-    if (!group.length) continue;
-    console.log(`\n${status.toUpperCase()} (${group.length})`);
-    for (const t of group) console.log(`  ${t.id}  ${t.title}`);
+  for (const group of ledger().boardGroups()) {
+    console.log(`\n${group.heading}`);
+    for (const line of group.lines) console.log(line);
   }
   console.log("");
 }
 
 function next(n: number): void {
-  const tickets = allTickets();
-  const merged = new Set(tickets.filter((t) => t.status === "merged").map((t) => t.id));
-  const ready = tickets
-    .filter((t) => t.status === "ready" && t.depends_on.every((d) => merged.has(d)))
-    .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
-    .slice(0, n)
-    .map(({ id, title, type, priority, file }) => ({ id, title, type, priority, file: file.replace(`${ROOT}/`, "") }));
-  console.log(JSON.stringify(ready, null, 2));
+  console.log(JSON.stringify(ledger().ready(n), null, 2));
 }
 
 function show(id: string): void {
-  const t = getTicket(id);
-  console.log(readFileSync(t.file, "utf8"));
-  const spec = join(SPECS, `${id}.md`);
-  if (existsSync(spec)) console.log(`\n----- spec -----\n${readFileSync(spec, "utf8")}`);
-  if (existsSync(runPath(id))) console.log(`\n----- run -----\n${readFileSync(runPath(id), "utf8")}`);
+  const l = ledger();
+  console.log(l.renderTicket(id));
+  const spec = l.readSpec(id);
+  if (spec !== undefined) console.log(`\n----- spec -----\n${spec}`);
+  const run = l.renderRun(id);
+  if (run !== undefined) console.log(`\n----- run -----\n${run}`);
 }
 
 function setStatus(id: string, status: string, note?: string): void {
   if (!(STATUSES as readonly string[]).includes(status)) fail(`status must be one of ${STATUSES.join(", ")}`);
-  const t = getTicket(id);
-  const from = t.status;
-  t.status = status as Status;
-  writeTicket(t);
-  appendEvent(t, status === "needs-human" ? "needs-human" : "status", { from, to: status, ...(note ? { note } : {}) });
+  const from = ledger().setStatus(id, status as Status, note);
   console.log(`${id}: ${from} -> ${status}`);
 }
 
-function add(argv: string[]): void {
+function add(args: string[]): void {
   const { values } = parseArgs({
-    args: argv,
+    args,
     options: {
       title: { type: "string" },
       body: { type: "string" },
@@ -257,30 +136,25 @@ function add(argv: string[]): void {
       source: { type: "string", default: "manual" },
       type: { type: "string", default: "feature" },
       priority: { type: "string", default: "3" },
+      "discovered-from": { type: "string" },
     },
   });
   if (!values.title) fail("add needs --title");
-  const ids = allTickets().map((t) => Number(t.id.replace("T-", ""))).filter(Number.isFinite);
-  const id = `T-${String((ids.length ? Math.max(...ids) : 0) + 1).padStart(3, "0")}`;
   const body = values["body-file"] ? readFileSync(values["body-file"], "utf8") : (values.body ?? "");
-  const ticket: Ticket = {
-    id,
+  const id = ledger().addTicket({
     title: values.title.replace(/\n/g, " "),
-    status: "ready",
+    body,
+    source: values.source!,
     type: values.type!,
     priority: Number(values.priority),
-    depends_on: [],
-    source: values.source!,
-    body: `## Request\n\n${body.trim() || values.title}`,
-    file: join(TICKETS, `${id}.md`),
-  };
-  writeTicket(ticket);
+    discoveredFrom: values["discovered-from"],
+  });
   console.log(id);
 }
 
 function log(id: string, stage: string, json?: string): void {
   const data = json ? (JSON.parse(json) as Record<string, unknown>) : {};
-  appendEvent(getTicket(id), stage, data);
+  ledger().appendEvent(id, stage, data);
   console.log(`${id}: logged ${stage}`);
 }
 
@@ -315,47 +189,52 @@ function migrationRisks(kind: string, path: string, branch: string): string[] {
   return word ? [`migration ${path} contains ${word.toUpperCase()}`] : [];
 }
 
+// The merge queue. Code merges first: git can fail for reasons the ledger
+// cannot predict (conflicts, checks). On the Omnigraph backend a graph dry run
+// runs before any code moves, and the ticket's graph branch merges after the
+// code commit. See docs/omnigraph-design.md, "Merge order".
 function merge(id: string, branch: string): void {
-  const t = getTicket(id);
+  const l = ledger();
+  const t = l.getTicket(id);
   const current = git(["branch", "--show-current"]).out;
   if (current !== config.defaultBranch) fail(`merge must run on ${config.defaultBranch}, not ${current}`);
-  commitLedger(`factory: ledger before merging ${id}`);
+  l.commitLedger(`factory: ledger before merging ${id}`);
   const dirty = dirtyOutsideFactory();
   if (dirty.length) fail(`main checkout has uncommitted changes: ${dirty.join(", ")}`);
 
-  const attempt = git(["merge", "--no-ff", "--no-commit", branch], { allowFail: true });
-  if (!attempt.ok) {
-    git(["merge", "--abort"], { allowFail: true });
-    appendEvent(t, "merge", { result: "conflict", branch });
-    commitLedger(`factory: ${id} merge conflict`);
-    console.log(JSON.stringify({ id, result: "conflict", detail: attempt.out.split("\n").slice(-5) }));
-    process.exit(3);
-  }
+  let commit = l.codeAlreadyMerged(t);
+  if (!commit) {
+    l.beforeCodeMerge(t, branch);
+    const attempt = git(["merge", "--no-ff", "--no-commit", branch], { allowFail: true });
+    if (!attempt.ok) {
+      git(["merge", "--abort"], { allowFail: true });
+      l.recordMergeFailure(t, { result: "conflict", branch });
+      l.commitLedger(`factory: ${id} merge conflict`);
+      console.log(JSON.stringify({ id, result: "conflict", detail: attempt.out.split("\n").slice(-5) }));
+      process.exit(3);
+    }
 
-  try {
-    execSync(config.commands.check, { cwd: ROOT, stdio: "pipe" });
-  } catch (err) {
-    git(["merge", "--abort"], { allowFail: true });
-    const out = String((err as { stdout?: Buffer }).stdout ?? "").split("\n").slice(-15).join("\n");
-    appendEvent(t, "merge", { result: "checks-failed", branch });
-    commitLedger(`factory: ${id} failed checks after merge`);
-    console.log(JSON.stringify({ id, result: "checks-failed", detail: out }));
-    process.exit(4);
-  }
+    try {
+      execSync(config.commands.check, { cwd: ROOT, stdio: "pipe" });
+    } catch (err) {
+      git(["merge", "--abort"], { allowFail: true });
+      const out = String((err as { stdout?: Buffer }).stdout ?? "").split("\n").slice(-15).join("\n");
+      l.recordMergeFailure(t, { result: "checks-failed", branch });
+      l.commitLedger(`factory: ${id} failed checks after merge`);
+      console.log(JSON.stringify({ id, result: "checks-failed", detail: out }));
+      process.exit(4);
+    }
 
-  git(["commit", "--no-verify", "-m", `factory: merge ${id} ${t.title}`]);
-  t.status = "merged";
-  writeTicket(t);
-  appendEvent(t, "merge", { result: "merged", branch, commit: git(["rev-parse", "--short", "HEAD"]).out });
-  commitLedger(`factory: ${id} merged`);
+    git(["commit", "--no-verify", "-m", `factory: merge ${id} ${t.title}`]);
+    commit = git(["rev-parse", "--short", "HEAD"]).out;
+  }
+  l.completeMerge(t, branch, commit);
+  l.commitLedger(`factory: ${id} merged`);
   console.log(JSON.stringify({ id, result: "merged", branch }));
 }
 
 function report(): void {
-  if (!existsSync(RUNS)) return console.log("no runs yet");
-  const runs = readdirSync(RUNS)
-    .filter((f) => /^T-\d+\.json$/.test(f))
-    .map((f) => JSON.parse(readFileSync(join(RUNS, f), "utf8")) as RunRecord);
+  const runs = ledger().allRuns();
   if (!runs.length) return console.log("no runs yet");
 
   const rows = runs.map((r) => {
@@ -390,11 +269,75 @@ function report(): void {
   console.log(`sent to a human: ${done.filter((r) => r.outcome === "needs-human").length}`);
 }
 
-// ---------- utils ----------
-
-function now(): string {
-  return new Date().toISOString();
+function claim(args: string[]): void {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { holder: { type: "string" }, lease: { type: "string" } },
+  });
+  if (!positionals[0]) fail("claim needs a ticket id");
+  const result = ledger().claim(positionals[0], values.holder, values.lease ? Number(values.lease) : undefined);
+  console.log(JSON.stringify(result));
+  if (!result.claimed) process.exit(5);
 }
+
+function release(args: string[]): void {
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { holder: { type: "string" } } });
+  if (!positionals[0]) fail("release needs a ticket id");
+  console.log(JSON.stringify(ledger().release(positionals[0], values.holder)));
+}
+
+function note(args: string[]): void {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { kind: { type: "string", default: "note" }, "body-file": { type: "string" } },
+  });
+  const [id, ...words] = positionals;
+  if (!id) fail("note needs a ticket id");
+  if (values.kind !== "note" && values.kind !== "issue") fail("--kind must be note or issue");
+  const body = values["body-file"] ? readFileSync(values["body-file"], "utf8") : words.join(" ");
+  if (!body.trim()) fail("note needs text");
+  console.log(JSON.stringify(ledger().note(id, values.kind, body)));
+}
+
+function event(id: string, stage: string, json?: string): void {
+  if (!id || !stage) fail("event needs a ticket id and a stage");
+  const data = json ? (JSON.parse(json) as Record<string, unknown>) : {};
+  console.log(JSON.stringify(ledger().event(id, stage, data)));
+}
+
+function evidence(id: string, path: string, caption?: string): void {
+  if (!id || !path) fail("evidence needs a ticket id and a path");
+  console.log(JSON.stringify(ledger().evidence(id, path, caption)));
+}
+
+function state(sub: string, args: string[]): void {
+  const { values } = parseArgs({ args, options: { out: { type: "string" }, from: { type: "string" } } });
+  if (backend !== "omnigraph" && sub !== "help")
+    fail(`state ${sub} needs "state": { "backend": "omnigraph" } in factory/config.json`);
+  const l = ledger() as OmnigraphLedger;
+  switch (sub) {
+    case "init":
+      console.log(JSON.stringify(l.initGraph()));
+      break;
+    case "import": {
+      const counts = l.importFiles(values.from ? resolve(ROOT, values.from) : undefined);
+      console.log(JSON.stringify({ imported: counts }));
+      console.error(
+        "factory: factory/tickets and factory/runs are no longer updated; `factory state export` writes them back from the graph.",
+      );
+      break;
+    }
+    case "export":
+      console.log(JSON.stringify({ exported: l.exportFiles(values.out ? resolve(ROOT, values.out) : undefined) }));
+      break;
+    default:
+      fail("state takes init, import or export");
+  }
+}
+
+// ---------- utils ----------
 
 function fail(message: string): never {
   console.error(`factory: ${message}`);
@@ -403,42 +346,85 @@ function fail(message: string): never {
 
 // ---------- dispatch ----------
 
-const [command, ...rest] = process.argv.slice(2);
-switch (command) {
-  case "preflight":
-    preflight();
-    break;
-  case "board":
-    board();
-    break;
-  case "next":
-    next(Number(rest[0] ?? config.maxParallel));
-    break;
-  case "show":
-    show(rest[0]);
-    break;
-  case "set":
-    setStatus(rest[0], rest[1], rest.slice(2).join(" ") || undefined);
-    break;
-  case "add":
-    add(rest);
-    break;
-  case "log":
-    log(rest[0], rest[1], rest[2]);
-    break;
-  case "escalation-check":
-    escalationCheck(rest[0]);
-    break;
-  case "merge":
-    merge(rest[0], rest[1]);
-    break;
-  case "commit-ledger":
-    console.log(commitLedger(rest.join(" ") || "factory: update ledger") ? "committed" : "nothing to commit");
-    break;
-  case "report":
-    report();
-    break;
-  default:
-    console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 20).join("\n"));
-    process.exit(command ? 1 : 0);
+const [command, ...rest] = argv;
+try {
+  switch (command) {
+    case "preflight":
+      preflight();
+      break;
+    case "board":
+      board();
+      break;
+    case "next":
+      next(Number(rest[0] ?? config.maxParallel));
+      break;
+    case "show":
+      show(rest[0]);
+      break;
+    case "set":
+      setStatus(rest[0], rest[1], rest.slice(2).join(" ") || undefined);
+      break;
+    case "add":
+      add(rest);
+      break;
+    case "log":
+      log(rest[0], rest[1], rest[2]);
+      break;
+    case "escalation-check":
+      escalationCheck(rest[0]);
+      break;
+    case "merge":
+      merge(rest[0], rest[1]);
+      break;
+    case "commit-ledger":
+      console.log(ledger().commitLedger(rest.join(" ") || "factory: update ledger") ? "committed" : "nothing to commit");
+      break;
+    case "report":
+      report();
+      break;
+    case "claim":
+      claim(rest);
+      break;
+    case "release":
+      release(rest);
+      break;
+    case "reclaim":
+      console.log(JSON.stringify(ledger().reclaim()));
+      break;
+    case "note":
+      note(rest);
+      break;
+    case "event":
+      event(rest[0], rest[1], rest[2]);
+      break;
+    case "evidence":
+      evidence(rest[0], rest[1], rest.slice(2).join(" ") || undefined);
+      break;
+    case "history":
+      console.log(ledger().history(rest[0]));
+      break;
+    case "backend":
+      console.log(JSON.stringify(ledger().info()));
+      break;
+    case "state":
+      state(rest[0], rest.slice(1));
+      break;
+    default:
+      console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 33).join("\n"));
+      process.exit(command ? 1 : 0);
+  }
+} catch (err) {
+  if (err instanceof Exit) {
+    if (err.output !== undefined) console.log(JSON.stringify(err.output));
+    process.exit(err.code);
+  }
+  if (err instanceof OmnigraphError) {
+    console.error(`factory: omnigraph: ${err.message}`);
+    if (err.outcomeUnknown) {
+      console.error("factory: the write may or may not have landed; read the ticket before running it again");
+      process.exit(2);
+    }
+    process.exit(1);
+  }
+  throw err;
 }

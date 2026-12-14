@@ -1,0 +1,30 @@
+# Served mode for the factory's ledger (optional). The local default needs none
+# of this: see README.md in this folder.
+#
+# Storage is chosen by --target at plan/apply time, so the cluster root stays
+# out of git (for example factory/cluster.omni, which .gitignore covers):
+#
+#   mkdir -p factory/cluster.omni
+#   omnigraph cluster apply --target factory/cluster.omni --config factory/omnigraph --as person
+#   omnigraph-server --cluster "file://$PWD/factory/cluster.omni" --bind 127.0.0.1:8080
+version: 1
+
+metadata:
+  name: factory
+
+state:
+  backend: cluster
+  lock: true
+
+graphs:
+  factory:
+    schema: schema.pg
+    queries: queries/        # every `query <name>` in queries/*.gq becomes a stored query
+
+policies:
+  graph-access:
+    file: policies/graph.policy.yaml
+    applies_to: [factory]
+  cluster-access:
+    file: policies/server.policy.yaml
+    applies_to: [cluster]

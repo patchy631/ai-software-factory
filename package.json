@@ -11,6 +11,7 @@
     "start": "node --env-file-if-exists=.env --no-warnings=ExperimentalWarning src/server.ts",
     "typecheck": "tsc --noEmit -p .",
     "test": "LLM_FIXTURES=1 node --no-warnings=ExperimentalWarning --test test/*.test.ts",
+    "test:factory": "node --no-warnings=ExperimentalWarning --test plugins/factory/test/*.test.ts",
     "check": "npm run typecheck && npm run test",
     "e2e": "LLM_FIXTURES=1 playwright test",
     "screenshot": "LLM_FIXTURES=1 node --no-warnings=ExperimentalWarning e2e/screenshot.ts",

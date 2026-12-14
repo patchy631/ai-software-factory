@@ -1,0 +1,21 @@
+# The role matrix the factory relies on. Run against an applied cluster:
+#   omnigraph policy test --tests factory/omnigraph/policies/policy.tests.yaml \
+#     --target factory/cluster.omni --graph factory
+version: 1
+cases:
+  - { id: supervisor-writes-main, actor: supervisor, action: change, branch: main, expect: allow }
+  - { id: supervisor-opens-ticket-branch, actor: supervisor, action: branch_create, branch: main, target_branch: ticket/T-001, expect: allow }
+  - { id: supervisor-cannot-merge, actor: supervisor, action: branch_merge, branch: ticket/T-001, target_branch: main, expect: deny }
+  - { id: builder-writes-ticket-branch, actor: builder, action: change, branch: ticket/T-001, expect: allow }
+  - { id: builder-cannot-write-main, actor: builder, action: change, branch: main, expect: deny }
+  - { id: builder-cannot-merge, actor: builder, action: branch_merge, branch: ticket/T-001, target_branch: main, expect: deny }
+  - { id: builder-cannot-open-branches, actor: builder, action: branch_create, branch: main, target_branch: ticket/T-001, expect: deny }
+  - { id: evaluator-writes-ticket-branch, actor: evaluator, action: change, branch: ticket/T-001, expect: allow }
+  - { id: evaluator-cannot-write-main, actor: evaluator, action: change, branch: main, expect: deny }
+  - { id: approver-merges, actor: approver, action: branch_merge, branch: ticket/T-001, target_branch: main, expect: allow }
+  - { id: approver-deletes-merged-branch, actor: approver, action: branch_delete, branch: ticket/T-001, target_branch: ticket/T-001, expect: allow }
+  - { id: approver-cannot-write-main, actor: approver, action: change, branch: main, expect: deny }
+  - { id: everyone-reads-main, actor: builder, action: read, branch: main, expect: allow }
+  - { id: person-merges, actor: person, action: branch_merge, branch: ticket/T-001, target_branch: main, expect: allow }
+  - { id: person-applies-schema, actor: person, action: schema_apply, expect: allow }
+  - { id: supervisor-cannot-apply-schema, actor: supervisor, action: schema_apply, expect: deny }

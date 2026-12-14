@@ -60,3 +60,4 @@ e2e tests that open the reader must answer arXiv requests with `page.route` (see
 - Only the factory skills (`/factory:run`, `/factory:approve`, ...) write to `factory/`, through the CLI.
 - The factory itself is a Claude Code plugin in `plugins/factory/`: agents, skills, hooks and the CLI.
 - Builders work in git worktrees under `.claude/worktrees/` and never touch the main checkout.
+- The ledger backend is set by `"state"` in `factory/config.json`: files (the default) or an optional Omnigraph graph (`factory/omnigraph/`, see the README). Omnigraph holds ledger state only; code stays in git and worktrees. `npm run test:factory` tests both backends.

@@ -29,6 +29,11 @@ where evidence goes (`<main checkout>/factory/evidence/<id>/`).
    screenshot. A test that exists but does not test the behavior does not count.
 5. Look for damage outside the ticket: broken layout, removed features,
    tests weakened or deleted, unrelated files changed.
+6. Record where each piece of evidence is:
+   `factory evidence <id> <path> "<what it shows>" --as evaluator`. If the
+   verdict is FAIL, also record the main reason:
+   `factory note <id> --as evaluator "<reason>"`. With the files backend these
+   record nothing, which is fine.
 
 ## Output
 
@@ -50,5 +55,6 @@ End with exactly one JSON block:
 
 - PASS only if both checks pass and every criterion is met.
 - Do not modify any file. Do not fix the problems yourself.
+- Never run `factory set`: the supervisor changes ticket status.
 - Be specific in feedback: name the file, the behavior, and what you expected to see.
 - Judge against the spec, not your own taste. A different design that meets the spec is a PASS.

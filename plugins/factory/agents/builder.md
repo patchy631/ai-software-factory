@@ -24,8 +24,16 @@ good enough; an independent evaluator does that after you.
    point in it.
 5. Add or extend tests for each criterion marked "unit test" or "e2e test".
 6. Run `commands.check` and `commands.e2e` from the config. Fix failures.
+   Record the final result:
+   `factory event <id> checks '{"check":"pass|fail","e2e":"pass|fail"}' --as builder`.
 7. Commit everything with the message `<id>: <title>`.
-8. End with this report and nothing after it:
+8. Record what the evaluator and a person should know, one note each, with
+   `factory note <id> --as builder "<text>"`: a decision the spec left open,
+   something you could not do. For a problem you found outside this ticket,
+   use `factory note <id> --kind issue --as builder "<text>"`; a person may
+   file it as a new ticket. With the files backend these commands record
+   nothing, which is fine.
+9. End with this report and nothing after it:
 
 ```
 TICKET: <id>
@@ -39,6 +47,7 @@ NOTES: <anything the evaluator should know, or "none">
 ## Rules
 
 - Stay inside your worktree. Do not edit `factory/` or `.claude/`.
+- Never run `factory set`: the supervisor changes ticket status.
 - Do not add dependencies. Do not change unrelated code or reformat files you did not need to touch.
 - Do not weaken or delete existing tests to make them pass.
 - If the spec is impossible as written, stop and say why in NOTES instead of improvising.

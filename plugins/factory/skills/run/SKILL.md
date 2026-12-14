@@ -24,6 +24,10 @@ on your PATH while this plugin is enabled). Run it from the repository root.
 Read `factory/config.json` once at the start for `maxParallel` and `maxRounds`.
 If it does not exist, tell the user to run `/factory:init` and stop.
 
+Pass `--as supervisor` to every `factory` command. With the Omnigraph backend
+(`"state": {"backend": "omnigraph"}` in the config) it records you as the
+writer and, in served mode, picks your token. The files backend ignores it.
+
 The stations are this plugin's subagents: `factory:spec-writer`,
 `factory:builder`, `factory:evaluator` and `factory:approver`.
 
@@ -34,15 +38,23 @@ to `maxParallel` tickets.
 
 ### 1. Preflight
 Run `factory preflight`. If it fails, print the problems and stop.
+Then run `factory reclaim`, which reopens tickets whose claim lease ran out
+(a run that died mid-way). The files backend has no leases and reports 0.
 
 ### 2. Pick work
 - With a ticket id, use that ticket if its status is `ready`.
 - Otherwise run `factory next <N>` (N defaults to `maxParallel`).
 - If nothing is ready, print the board and stop.
+- Pick a run name once, `run-<UTC time as YYYYMMDDTHHMMSS>`, and claim each
+  picked ticket before any station starts on it:
+  `factory claim <id> --holder <run name>`. Exit 5 means another run holds
+  it: drop that ticket and say so. The files backend always grants the claim.
 
 ### 3. Spec station (parallel)
 For every picked ticket, launch a `factory:spec-writer` subagent in the same message
-so they run in parallel. Prompt: `Write the spec for <id>.`
+so they run in parallel. Prompt: `Write the spec for <id>.` followed by the
+ticket as `factory show <id>` prints it (with the Omnigraph backend the ticket
+files are not kept up to date).
 Then for each ticket:
 - If the spec says "Needs human: yes", run `set <id> needs-human "<reason>"` and drop it.
 - Otherwise run `set <id> specced`.
@@ -96,6 +108,12 @@ Merge approved tickets one by one, never in parallel:
   `CONTINUE FROM: <branch>` and the feedback "Merge conflict with the latest
   main. Merge main, resolve, re-run checks." Otherwise `set <id> needs-human`.
 - exit 4 (checks fail after merging): `set <id> needs-human "checks fail on main after merge"`.
+- exit 6 (Omnigraph only: the ticket's graph branch conflicts with `main`):
+  the CLI has already set the ticket to `needs-human` with the conflict list
+  and kept the graph branch. The JSON says whether the code was merged
+  (`codeMerged`). Report it and move on; a person resolves it.
+- exit 2 (Omnigraph only: a write whose outcome is unknown): do not retry.
+  Run `factory show <id>`, report what it says, and stop the line.
 
 ### 8. Close out
 Run `factory commit-ledger "factory: run finished"`, then
@@ -105,6 +123,8 @@ Run `factory commit-ledger "factory: run finished"`, then
 ## Rules of the line
 
 - You are the only writer of `factory/tickets/` and `factory/runs/`, and only through the CLI.
+  You are also the only agent that changes a ticket's status. Builders and
+  the evaluator may record notes, events and evidence, never status.
 - Never edit product code. If something needs fixing, it goes back through a builder.
 - Never skip the evaluator. The builder does not grade its own work.
 - Never merge without an approver MERGE or a human `/factory:approve`.

@@ -1,0 +1,98 @@
+// The factory's ledger: tickets, specs, run records, notes and evidence paths.
+//
+// Omnigraph holds no code. Git stays the record for code; the graph only points
+// at it (a git branch name, a commit sha, an evidence file path).
+//
+// Whether a ticket can start is derived on every read (queries/ledger.gq,
+// `ready`): it is open, unclaimed, and everything it depends on is merged.
+// There is no stored "ready" or "blocked" flag to drift.
+//
+// Ticket branches (`ticket/<id>`) only insert rows. Omnigraph reports merge
+// conflicts per entity, so a `Ticket` row changed on a ticket branch would
+// conflict with every status change on main. Status and claims change on main.
+
+node Ticket @description("A unit of work. Identity is the factory id, e.g. T-011.") {
+    slug: String @key
+    title: String
+    // `ready` in the CLI is `open` here: not started. Readiness is derived.
+    status: enum(open, specced, building, reviewing, approved, needs-human, merged, rejected) @index
+    kind: String
+    priority: I32
+    source: String
+    // The markdown after the frontmatter, byte for byte, so export round-trips.
+    body: String
+    // The claim lives on the row, so one conditional update claims atomically.
+    assignee: String?
+    lease_expires_at: DateTime?
+    // The live graph branch while the ticket is being worked, ticket/<id>.
+    branch: String?
+    created_at: DateTime
+    updated_at: DateTime
+}
+
+node Spec @description("The ticket's spec, copied from factory/specs/<id>.md. Identity is the ticket id.") {
+    slug: String @key
+    body: String
+    updated_at: DateTime
+}
+
+node Run @description("The header of a ticket's run record. Identity is the ticket id.") {
+    slug: String @key
+    title: String
+    started_at: DateTime
+    finished_at: DateTime?
+    outcome: String?
+}
+
+node Event @description("One run event: a status change, build, evaluation, approval or merge. Written once.") {
+    slug: String @key
+    stage: String
+    actor: String?
+    at: DateTime
+    // The event's other fields as a JSON object, in their original order.
+    data: String
+}
+
+node Note @description("A note or a discovered issue an agent recorded while working a ticket. Written once.") {
+    slug: String @key
+    kind: enum(note, issue)
+    body: String
+    actor: String?
+    at: DateTime
+}
+
+node Evidence @description("A path to evidence on disk, relative to the repository, e.g. factory/evidence/T-011/after.png.") {
+    slug: String @key
+    path: String
+    caption: String?
+    actor: String?
+    at: DateTime
+}
+
+edge DependsOn: Ticket -> Ticket @description("The source cannot start until the target is merged.") {
+    @key(@src, @dst)
+}
+
+edge DiscoveredFrom: Ticket -> Ticket @card(0..1) @description("The source was filed from an issue found while working on the target.") {
+    @key(@src, @dst)
+}
+
+edge SpecOf: Spec -> Ticket @card(1..1) {
+    @key(@src, @dst)
+}
+
+edge RunOf: Run -> Ticket @card(1..1) {
+    @key(@src, @dst)
+}
+
+edge EventOf: Event -> Ticket @card(1..1) {
+    @key(@src, @dst)
+}
+
+edge NoteOn: Note -> Ticket @card(1..1) {
+    @key(@src, @dst)
+}
+
+edge EvidenceOf: Evidence -> Ticket @card(1..1) {
+    @key(@src, @dst)
+}
