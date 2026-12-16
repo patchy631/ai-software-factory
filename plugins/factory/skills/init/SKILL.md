@@ -39,7 +39,7 @@ Look at the package manager files (`package.json`, `pyproject.toml`,
   plain `ruff check . && pytest -q` string) and ask before adding it to any
   project file.
 - **e2e**: integration or browser tests, or `true` if there are none.
-- **screenshot**: renders the app to an image at `{out}`, or `true` if the
+- **screenshot**: renders the app to an image at `{out}`, or `null` if the
   project has no UI.
 - **editChecks**: a fast per-file check for the main languages, keyed by glob,
   with `{file}` for the edited path. It runs after every edit, so it must take
@@ -48,7 +48,7 @@ Look at the package manager files (`package.json`, `pyproject.toml`,
   `"*.py": "ruff check {file}"`, `"*.go": "gofmt -l {file} | (! grep .)"`,
   `"*.rs": "cargo check -q"`. Leave it `{}` if nothing fast fits.
 
-Run setup, check, e2e and screenshot once each to confirm they work and pass
+Run setup, check, e2e and (if configured) screenshot once each to confirm they work and pass
 on the default branch. If check or e2e fails on a clean checkout, stop: the
 line needs a green starting point. Report the failure instead of writing the
 config.
@@ -81,7 +81,7 @@ file you will create or change. Ask once for confirmation, then:
    `Bash(cargo *)`) so builders don't stop for prompts. Keep every existing
    entry and never remove a `deny` rule.
 4. Make sure `.gitignore` contains `.claude/worktrees/`, `.factory/`,
-   `factory/evidence/*` and `!factory/evidence/.gitkeep`.
+   `/factory/config.local.json`, `factory/evidence/*` and `!factory/evidence/.gitkeep`.
 5. If there is no `CLAUDE.md`, offer to write a short one with the stack, the
    commands, the layout and the conventions a builder must follow. Every
    station reads it. If one exists, check it names the commands and suggest
@@ -98,7 +98,7 @@ Leave design and taste work out of the factory.
 ## 6. Commit and preflight
 
 The line needs a clean default branch, so ask the user whether to commit the
-setup as `factory: set up the line`. Then run `factory preflight` and report:
+setup as `factory: set up the line`. Then run `factory preflight --json` and report:
 
 - what is ready, and anything preflight still lists
 - the next step: `/factory:board`, then `/factory:run 1`

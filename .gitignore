@@ -15,3 +15,11 @@ playwright-report/
 # Screenshots the evaluator takes are evidence for review, not source
 factory/evidence/*
 !factory/evidence/.gitkeep
+
+# agent-graph local files
+/.agent-graph/
+/.pi/mcp.json
+/.claude/settings.json.bak
+/graphify-out/
+/.code-review-graph/
+/.mcp.json
