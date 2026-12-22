@@ -25,8 +25,8 @@ Read `factory/config.json` once at the start for `maxParallel` and `maxRounds`.
 If it does not exist, tell the user to run `/factory:init` and stop.
 
 The stations are this plugin's subagents: `factory:spec-writer`,
-`factory:builder`, `factory:evaluator`, `factory:security-reviewer` and
-`factory:approver`.
+`factory:builder`, `factory:evaluator`, `factory:security-reviewer`,
+`factory:approver` and, once per run, `factory:retro`.
 
 ## Arguments: $ARGUMENTS
 
@@ -77,7 +77,8 @@ report as feedback.
 Run `set <id> reviewing`, then launch one `factory:evaluator` per built ticket in a
 single message. Prompt: ticket id, spec path, worktree path, and the evidence
 directory `<absolute path of this repo>/factory/evidence/<id>/`.
-Record: `log <id> evaluate '{"round":<r>,"verdict":"PASS|FAIL","feedback":"<short>"}'`
+Record: `log <id> evaluate '{"round":<r>,"verdict":"PASS|FAIL","feedback":"<each feedback point, one short clause, joined with \"; \">"}'`
+The retro station reads these later, so keep every point, not just the first.
 
 On FAIL:
 - If this ticket has had fewer than `maxRounds` builds, go back to step 4 for
@@ -116,14 +117,32 @@ Merge approved tickets one by one, never in parallel:
   main. Merge main, resolve, re-run checks." Otherwise `set <id> needs-human`.
 - exit 4 (checks fail after merging): `set <id> needs-human "checks fail on main after merge"`.
 
-### 8. Close out
+### 8. Retro (once per run)
+Launch one `factory:retro` with the ids of every ticket this run touched,
+whatever their outcome. It ends with one JSON decision. Apply it with the CLI,
+exactly once:
+- `none`: nothing.
+- `add`: `factory kaizen add --form <form> --evidence <ids, comma separated> "<text>"`
+- `seen`: `factory kaizen seen <K-id> <ids>`
+- `reopen`: `factory kaizen reopen <K-id> --form <form> --evidence <ids> "<text>"`
+
+If the CLI refuses the decision (for example a reopen that is not a stronger
+form), record nothing and say so in the close-out. Never edit
+`factory/kaizen.md` yourself.
+
+### 9. Close out
 Run `factory commit-ledger "factory: run finished"`, then
 `factory board`. Finish with one line per ticket:
-`<id>  merged | needs human: <reason>`.
+`<id>  merged | needs human: <reason>`, then one line for the retro:
+`kaizen: none | added <K-id> | <K-id> seen <n> times | reopened <K-id>`.
+If `factory kaizen list` shows open items seen two or more times, list them
+after that line: they keep costing rounds and are worth fixing first.
 
 ## Rules of the line
 
-- You are the only writer of `factory/tickets/` and `factory/runs/`, and only through the CLI.
+- You are the only writer of `factory/tickets/`, `factory/runs/` and `factory/kaizen.md`, and only through the CLI.
+- The retro proposes improvements to the factory; it never applies them. Changes to
+  agents, skills, hooks, config or `CLAUDE.md` go through a person.
 - Never edit product code. If something needs fixing, it goes back through a builder.
 - Never skip the evaluator. The builder does not grade its own work.
 - Never skip the security reviewer, and never send a ticket to approval

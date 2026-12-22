@@ -103,6 +103,9 @@ flowchart LR
   A -- MERGE --> Q[Merge queue<br/>one branch at a time]
   Q -- conflict --> B
   Q --> M([Merged to main])
+  M -. "end of run" .-> R[Retro<br/>retro]
+  H -. "end of run" .-> R
+  R -. "at most one item" .-> K[(kaizen.md)]
   A -- ESCALATE --> H([Needs human])
   I -- "FAIL, out of rounds" --> H
   H -- "/factory:approve" --> Q
@@ -121,6 +124,7 @@ that runs strictly one at a time.
 | Inspect | [`evaluator`](plugins/factory/agents/evaluator.md) | opus | Nothing (read-only) | A PASS or FAIL verdict as JSON, with evidence and numbered fixes |
 | Security | [`security-reviewer`](plugins/factory/agents/security-reviewer.md) | opus | Nothing (read-only) | PASS, FAIL or ESCALATE as JSON, with findings by severity and numbered fixes |
 | Approve | [`approver`](plugins/factory/agents/approver.md) | opus | Nothing (read-only) | MERGE or ESCALATE, with a one-sentence reason |
+| Retro (once per run) | [`retro`](plugins/factory/agents/retro.md) | opus | Nothing (read-only); the supervisor applies its decision with `factory kaizen` | At most one kaizen decision as JSON: none, add, seen or reopen |
 | Merge | `factory merge` (the CLI) | none | `main` | A merge commit, or exit code 3 (conflict) or 4 (checks fail) |
 | Supervise | [`/factory:run`](plugins/factory/skills/run/SKILL.md) | your session | `factory/`, only through the CLI | The board and a one-line result per ticket |
 
@@ -256,7 +260,8 @@ the PATH as `factory`. In this repo, `npm run factory -- <command>` runs it too:
 | `escalation-check <branch>` | Applies the hard rules and prints `mustEscalate` with reasons |
 | `merge <id> <branch>` | The merge queue: merge, run checks on the result, commit or abort |
 | `commit-ledger [message]` | Commits changes under `factory/` |
-| `report` | Yield numbers: merged, merged on the first build, sent to a human, minutes and cost per ticket |
+| `report [--json]` | Yield numbers: merged, merged on the first build, sent to a human, gate blocks, merge conflicts, minutes and cost per ticket, and why tickets left the line. `--json` adds every failure signal, for the retro |
+| `kaizen list \| add \| seen \| done \| reopen` | Reads and updates the kaizen backlog, one item per line (see [Improving the factory](#improving-the-factory-kaizen)) |
 
 Only the factory skills write to the ledger, and only through this CLI, so
 parallel agents never fight over status files.
@@ -352,15 +357,38 @@ improvements to the factory.
 ### Improving the factory (kaizen)
 
 [`factory/kaizen.md`](factory/kaizen.md) is the backlog for the factory
-itself, separate from the product backlog. Every rejection, repeated
-evaluator failure or escalation that shouldn't have happened is a reason to
-add a line. You fix most of them in `CLAUDE.md` or `factory/config.json`,
-which live in your repository. When the fix belongs in the factory itself (an
-agent, a skill or a hook), change the plugin: in this repo that's
-`plugins/factory/`, and in your own project it's your fork of the plugin (see
-[Customizing the plugin](#customizing-the-plugin)). For example, if builders
-keep adding inline styles, add a line to `CLAUDE.md`, and a rule to
-`builder.md` if that isn't enough.
+itself, separate from the product backlog. The factory feeds it in two places:
+
+- **The retro station.** At the end of every `/factory:run`, the
+  [`retro`](plugins/factory/agents/retro.md) agent reads `factory report --json`
+  (every evaluator and security FAIL, builder gate block, merge conflict,
+  escalation and rejection, earlier runs included) and makes at most one
+  decision. Most runs should produce `none`: a cause earns an item only if
+  it is non-obvious, durable and material. A cause that matches an open item
+  bumps its `seen` count instead of adding a duplicate.
+- **`/factory:reject`.** A human rejection always records what the factory
+  should do differently.
+
+Each item names its **form**, the cheapest fix that stops a repeat:
+`check` (a test, lint step, `editChecks` entry, hook or `alwaysEscalate`
+path catches it), `rule` (a line in `CLAUDE.md` or an agent file) or
+`lesson`. Fix items seen twice or more first; the run's close-out lists them.
+
+The retro only proposes. You make the fix: most go in `CLAUDE.md` or
+`factory/config.json`, which live in your repository. When the fix belongs
+in the factory itself (an agent, a skill or a hook), change the plugin: in
+this repo that's `plugins/factory/`, and in your own project it's your fork
+of the plugin (see [Customizing the plugin](#customizing-the-plugin)). Then:
+
+```bash
+npm run factory -- kaizen done K-003 "check-edit.sh greps new buttons for data-testid"
+```
+
+If the same cause comes back after that, the retro reopens the item, and the
+CLI only accepts a stronger form (a lesson becomes a rule, a rule becomes a
+check), so a fix that didn't hold gets harder to ignore. The design borrows
+from Every's [compound engineering](https://github.com/EveryInc/compound-engineering-plugin)
+capture gate and ACE's small item-level edits to a playbook.
 
 ### Triggering the factory from GitHub issues
 
@@ -609,8 +637,8 @@ flag every migration. Sending the whole folder to a person is simpler:
 
 The `model:` line at the top of each agent file in
 [`plugins/factory/agents/`](plugins/factory/agents/) picks its model. Builders use
-sonnet because they do the most work. The spec writer, evaluator and
-approver use opus because their mistakes cost the most.
+sonnet because they do the most work. The spec writer, evaluator, security
+reviewer, approver and retro use opus because their mistakes cost the most.
 
 `.claude/settings.json` sets `worktree.baseRef: "head"`, so new worktrees
 branch from your local `main`. That's what lets later tickets in a run build
@@ -642,7 +670,7 @@ need.
 | --- | --- |
 | `.claude-plugin/marketplace.json` | Makes this repository a plugin marketplace, so `claude plugin marketplace add patchy631/ai-software-factory` works |
 | `plugins/factory/` | The factory plugin |
-| `plugins/factory/agents/` | The four stations: `spec-writer`, `builder`, `evaluator`, `approver` |
+| `plugins/factory/agents/` | The stations: `spec-writer`, `builder`, `evaluator`, `security-reviewer`, `approver`, and `retro` at the end of each run |
 | `plugins/factory/skills/` | `/factory:run` (the line supervisor), `board`, `approve`, `reject`, `add`, and `init`, which sets up a new repository |
 | `plugins/factory/hooks/` | `hooks.json` wires `check-edit.sh`, which checks every edit, and `builder-gate.sh`, which stops a builder from finishing with failing checks |
 | `plugins/factory/bin/factory` | Puts the CLI on Claude's PATH as `factory` |
