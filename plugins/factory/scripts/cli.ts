@@ -15,7 +15,15 @@
 //   escalation-check <branch>       hard rules the approver must respect (JSON)
 //   merge <id> <branch>             merge one approved branch (the merge queue)
 //   commit-ledger [message]         commit changes under factory/
-//   report                          yield, rework and escalation numbers
+//   report [--json]                 yield, rework and escalation numbers; --json adds
+//                                   the failure signals the retro station reads
+//   kaizen list                     JSON of open and done kaizen items
+//   kaizen add --form <f> --evidence <ids> <text>
+//                                   add an open item (form: check | rule | lesson)
+//   kaizen seen <K-id> <ids>        the same problem happened again in these tickets
+//   kaizen done <K-id> <how>        the fix is in; move the item to Done
+//   kaizen reopen <K-id> --form <f> --evidence <ids> <why>
+//                                   a done item came back; reopen it with a stronger form
 //
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -27,6 +35,7 @@ const FACTORY = join(ROOT, "factory");
 const TICKETS = join(FACTORY, "tickets");
 const SPECS = join(FACTORY, "specs");
 const RUNS = join(FACTORY, "runs");
+const KAIZEN = join(FACTORY, "kaizen.md");
 
 const STATUSES = [
   "ready",
@@ -351,24 +360,84 @@ function merge(id: string, branch: string): void {
   console.log(JSON.stringify({ id, result: "merged", branch }));
 }
 
-function report(): void {
-  if (!existsSync(RUNS)) return console.log("no runs yet");
-  const runs = readdirSync(RUNS)
+function readRuns(): RunRecord[] {
+  if (!existsSync(RUNS)) return [];
+  return readdirSync(RUNS)
     .filter((f) => /^T-\d+\.json$/.test(f))
-    .map((f) => JSON.parse(readFileSync(join(RUNS, f), "utf8")) as RunRecord);
-  if (!runs.length) return console.log("no runs yet");
+    .map((f) => JSON.parse(readFileSync(join(RUNS, f), "utf8")) as RunRecord)
+    .sort((a, b) => a.ticket.localeCompare(b.ticket));
+}
 
+interface Signal {
+  ticket: string;
+  at: string;
+  stage: string;
+  round?: number;
+  detail: string;
+}
+
+// Everything that went wrong on the line, one entry per event: the raw
+// material the retro station looks for patterns in. Discarded attempts count
+// as much as the final outcome.
+function signals(runs: RunRecord[]): Signal[] {
+  const out: Signal[] = [];
+  for (const r of runs) {
+    for (const e of r.events) {
+      const base = { ticket: r.ticket, at: e.at, stage: e.stage, ...(typeof e.round === "number" ? { round: e.round } : {}) };
+      const text = (v: unknown) => (typeof v === "string" ? v : "");
+      if (e.stage === "evaluate" && e.verdict === "FAIL") out.push({ ...base, detail: text(e.feedback) });
+      else if (e.stage === "review" && e.verdict === "FAIL") out.push({ ...base, detail: text(e.feedback) });
+      else if (e.stage === "review" && text(e.notes)) out.push({ ...base, stage: "review-minor", detail: text(e.notes) });
+      else if (e.stage === "security" && e.verdict !== "PASS") out.push({ ...base, detail: `${e.verdict}: ${text(e.feedback)}` });
+      else if (e.stage === "gate") out.push({ ...base, detail: text(e.problems) });
+      else if (e.stage === "merge" && e.result !== "merged") out.push({ ...base, detail: `merge ${text(e.result)}` });
+      else if (e.stage === "approve" && e.decision === "ESCALATE") out.push({ ...base, detail: text(e.reason) });
+      else if (e.stage === "needs-human") out.push({ ...base, detail: text(e.note) });
+      else if (e.stage === "status" && e.to === "rejected") out.push({ ...base, stage: "rejected", detail: text(e.note) });
+    }
+  }
+  return out;
+}
+
+function report(asJson: boolean): void {
+  const runs = readRuns();
+  if (!runs.length) return console.log(asJson ? JSON.stringify({ rows: [], totals: {}, signals: [] }) : "no runs yet");
+
+  const count = (r: RunRecord, pred: (e: RunEvent) => boolean) => r.events.filter(pred).length;
   const rows = runs.map((r) => {
-    const rounds = r.events.filter((e) => e.stage === "build").length;
-    const fails = r.events.filter((e) => e.stage === "evaluate" && e.verdict === "FAIL").length;
     const minutes = r.finishedAt ? (Date.parse(r.finishedAt) - Date.parse(r.startedAt)) / 60000 : undefined;
     const costFile = join(RUNS, `${r.ticket}.claude.json`);
     const cost = existsSync(costFile)
       ? Number((JSON.parse(readFileSync(costFile, "utf8")) as { total_cost_usd?: number }).total_cost_usd ?? 0)
       : undefined;
-    const securityFails = r.events.filter((e) => e.stage === "security" && e.verdict !== "PASS").length;
-    return { ticket: r.ticket, outcome: r.outcome ?? "in progress", rounds, evaluatorFails: fails, securityFails, minutes, cost };
+    const human = [...r.events].reverse().find((e) => e.stage === "needs-human" || (e.stage === "status" && e.to === "rejected"));
+    return {
+      ticket: r.ticket,
+      outcome: r.outcome ?? "in progress",
+      rounds: count(r, (e) => e.stage === "build"),
+      evaluatorFails: count(r, (e) => e.stage === "evaluate" && e.verdict === "FAIL"),
+      reviewFails: count(r, (e) => e.stage === "review" && e.verdict === "FAIL"),
+      securityFails: count(r, (e) => e.stage === "security" && e.verdict !== "PASS"),
+      gateBlocks: count(r, (e) => e.stage === "gate"),
+      mergeConflicts: count(r, (e) => e.stage === "merge" && e.result === "conflict"),
+      minutes,
+      cost,
+      humanReason: typeof human?.note === "string" ? human.note : undefined,
+    };
   });
+
+  const done = rows.filter((r) => r.outcome !== "in progress");
+  const merged = done.filter((r) => r.outcome === "merged");
+  const totals = {
+    finished: done.length,
+    merged: merged.length,
+    mergedFirstBuild: merged.filter((r) => r.rounds <= 1).length,
+    needsHuman: done.filter((r) => r.outcome === "needs-human").length,
+    rejected: done.filter((r) => r.outcome === "rejected").length,
+    gateBlocks: rows.reduce((n, r) => n + r.gateBlocks, 0),
+  };
+
+  if (asJson) return console.log(JSON.stringify({ rows, totals, signals: signals(runs) }, null, 2));
 
   console.table(
     rows.map((r) => ({
@@ -376,20 +445,211 @@ function report(): void {
       outcome: r.outcome,
       rounds: r.rounds,
       "eval fails": r.evaluatorFails,
+      "review fails": r.reviewFails,
       "security fails": r.securityFails,
+      "gate blocks": r.gateBlocks,
+      "merge conflicts": r.mergeConflicts,
       minutes: r.minutes?.toFixed(1) ?? "",
       "cost (usd)": r.cost?.toFixed(2) ?? "",
     })),
   );
 
-  const done = rows.filter((r) => r.outcome !== "in progress");
-  const merged = done.filter((r) => r.outcome === "merged");
-  const firstTime = merged.filter((r) => r.rounds <= 1);
   const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "n/a");
-  console.log(`finished: ${done.length}`);
-  console.log(`merged: ${merged.length} (${pct(merged.length, done.length)})`);
-  console.log(`merged on the first build: ${firstTime.length} (${pct(firstTime.length, merged.length)})`);
-  console.log(`sent to a human: ${done.filter((r) => r.outcome === "needs-human").length}`);
+  console.log(`finished: ${totals.finished}`);
+  console.log(`merged: ${totals.merged} (${pct(totals.merged, totals.finished)})`);
+  console.log(`merged on the first build: ${totals.mergedFirstBuild} (${pct(totals.mergedFirstBuild, totals.merged)})`);
+  console.log(`sent to a human: ${totals.needsHuman}`);
+  console.log(`rejected: ${totals.rejected}`);
+  console.log(`builder gate blocks: ${totals.gateBlocks}`);
+  const reasons = rows.filter((r) => r.humanReason);
+  if (reasons.length) {
+    console.log("\nwhy tickets left the line:");
+    for (const r of reasons) console.log(`  ${r.ticket}  ${r.outcome}: ${r.humanReason}`);
+  }
+}
+
+// ---------- kaizen ----------
+//
+// factory/kaizen.md keeps one item per line:
+//   - K-003 [check] seen 2 (T-006, T-011): Builders omit data-testid on new buttons.
+// Done items add " — done: <how>". Any other line (headings, prose, old
+// free-form items) is left exactly as it is.
+
+const FORMS = ["lesson", "rule", "check"] as const; // weakest to strongest
+type Form = (typeof FORMS)[number];
+const ITEM = /^- (K-\d+) \[(lesson|rule|check)\] seen (\d+) \(([^)]*)\): (.*)$/;
+const DONE_SEP = " — done: ";
+
+interface KaizenItem {
+  id: string;
+  form: Form;
+  seen: number;
+  evidence: string[];
+  text: string;
+  done?: string;
+  section: "open" | "done";
+}
+
+function kaizenLines(): string[] {
+  if (!existsSync(KAIZEN)) fail(`${KAIZEN} not found. Run /factory:init first.`);
+  const lines = readFileSync(KAIZEN, "utf8").replace(/\n$/, "").split("\n");
+  if (!lines.some((l) => l.trim() === "## Open")) lines.push("", "## Open");
+  if (!lines.some((l) => l.trim() === "## Done")) lines.push("", "## Done");
+  return lines;
+}
+
+function parseItems(lines: string[]): { item: KaizenItem; index: number }[] {
+  const out: { item: KaizenItem; index: number }[] = [];
+  let section: "open" | "done" | undefined;
+  lines.forEach((line, index) => {
+    if (line.trim() === "## Open") section = "open";
+    else if (line.trim() === "## Done") section = "done";
+    else if (line.startsWith("## ")) section = undefined;
+    const m = line.match(ITEM);
+    if (!m || !section) return;
+    const [text, done] = m[5].split(DONE_SEP);
+    out.push({
+      index,
+      item: {
+        id: m[1],
+        form: m[2] as Form,
+        seen: Number(m[3]),
+        evidence: m[4].split(",").map((s) => s.trim()).filter(Boolean),
+        text,
+        ...(done ? { done } : {}),
+        section,
+      },
+    });
+  });
+  return out;
+}
+
+function formatItem(i: KaizenItem): string {
+  return `- ${i.id} [${i.form}] seen ${i.seen} (${i.evidence.join(", ")}): ${i.text}${i.done ? `${DONE_SEP}${i.done}` : ""}`;
+}
+
+// Index of the last line that belongs to a section, so new items go at its end.
+function sectionEnd(lines: string[], heading: string): number {
+  const start = lines.findIndex((l) => l.trim() === heading);
+  let end = start;
+  for (let i = start + 1; i < lines.length && !lines[i].startsWith("## "); i++) if (lines[i].trim()) end = i;
+  return end;
+}
+
+function cleanText(s: string | undefined, what: string): string {
+  const t = (s ?? "").replace(/\s+/g, " ").trim();
+  if (!t) fail(`kaizen needs ${what}`);
+  if (t.includes(DONE_SEP.trim())) fail(`${what} must not contain "${DONE_SEP.trim()}"`);
+  return t;
+}
+
+function parseEvidence(s: string | undefined): string[] {
+  const ids = (s ?? "").split(/[,\s]+/).filter(Boolean);
+  if (!ids.length) fail("kaizen needs --evidence with at least one ticket id");
+  for (const id of ids) if (!/^[\w.-]+$/.test(id)) fail(`bad ticket id in evidence: ${id}`);
+  return ids;
+}
+
+function parseForm(s: string | undefined): Form {
+  if (!(FORMS as readonly string[]).includes(s ?? "")) fail(`--form must be one of ${FORMS.join(", ")}`);
+  return s as Form;
+}
+
+function findItem(lines: string[], id: string): { item: KaizenItem; index: number } {
+  const hit = parseItems(lines).find((x) => x.item.id === id);
+  if (!hit) fail(`unknown kaizen item ${id}`);
+  return hit;
+}
+
+function saveKaizen(lines: string[]): void {
+  writeFileSync(KAIZEN, `${lines.join("\n")}\n`);
+}
+
+function kaizen(argv: string[]): void {
+  const [sub, ...args] = argv;
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { form: { type: "string" }, evidence: { type: "string" } },
+  });
+  const lines = kaizenLines();
+
+  if (sub === "list") {
+    const items = parseItems(lines).map((x) => x.item);
+    const strip = ({ section: _s, ...rest }: KaizenItem) => rest;
+    return console.log(
+      JSON.stringify({ open: items.filter((i) => i.section === "open").map(strip), done: items.filter((i) => i.section === "done").map(strip) }, null, 2),
+    );
+  }
+
+  if (sub === "add") {
+    const ids = parseItems(lines).map((x) => Number(x.item.id.slice(2)));
+    const item: KaizenItem = {
+      id: `K-${String((ids.length ? Math.max(...ids) : 0) + 1).padStart(3, "0")}`,
+      form: parseForm(values.form),
+      seen: 0,
+      evidence: [],
+      text: cleanText(positionals.join(" "), "the item text"),
+      section: "open",
+    };
+    const evidence = parseEvidence(values.evidence);
+    item.evidence = evidence;
+    item.seen = evidence.length;
+    lines.splice(sectionEnd(lines, "## Open") + 1, 0, formatItem(item));
+    saveKaizen(lines);
+    return console.log(JSON.stringify({ id: item.id, form: item.form, seen: item.seen }));
+  }
+
+  if (sub === "seen") {
+    const [id, ...rest] = positionals;
+    const { item, index } = findItem(lines, id);
+    if (item.section !== "open") fail(`${id} is done; use "kaizen reopen" with a stronger form`);
+    const fresh = parseEvidence(rest.join(" ")).filter((t) => !item.evidence.includes(t));
+    item.evidence.push(...fresh);
+    item.seen += fresh.length;
+    lines[index] = formatItem(item);
+    saveKaizen(lines);
+    return console.log(JSON.stringify({ id, seen: item.seen, recurring: item.seen >= 2 }));
+  }
+
+  if (sub === "done") {
+    const [id, ...rest] = positionals;
+    const { item, index } = findItem(lines, id);
+    if (item.section !== "open") fail(`${id} is already done`);
+    item.done = cleanText(rest.join(" "), "a note on how it was fixed");
+    lines.splice(index, 1);
+    lines.splice(sectionEnd(lines, "## Done") + 1, 0, formatItem(item));
+    saveKaizen(lines);
+    return console.log(JSON.stringify({ id, done: item.done }));
+  }
+
+  if (sub === "reopen") {
+    const [id, ...rest] = positionals;
+    const { item, index } = findItem(lines, id);
+    if (item.section !== "done") fail(`${id} is still open; use "kaizen seen"`);
+    const form = parseForm(values.form);
+    // A fix that didn't hold moves up a form: lesson -> rule -> check. A check
+    // that didn't hold can only be replaced by a better check.
+    if (FORMS.indexOf(form) < FORMS.indexOf(item.form) || (form === item.form && form !== "check"))
+      fail(`${id} was a ${item.form}; reopen it as a stronger form (${FORMS.slice(FORMS.indexOf(item.form) + 1).join(" or ") || "check"})`);
+    const why = cleanText(rest.join(" "), "why it came back");
+    const fresh = parseEvidence(values.evidence).filter((t) => !item.evidence.includes(t));
+    const reopened: KaizenItem = {
+      ...item,
+      form,
+      evidence: [...item.evidence, ...fresh],
+      seen: item.seen + fresh.length,
+      text: `${item.text} Came back (was ${item.form}, fixed: ${item.done}): ${why}`,
+      done: undefined,
+      section: "open",
+    };
+    lines.splice(index, 1);
+    lines.splice(sectionEnd(lines, "## Open") + 1, 0, formatItem(reopened));
+    saveKaizen(lines);
+    return console.log(JSON.stringify({ id, form, seen: reopened.seen }));
+  }
+
+  fail("kaizen <list | add | seen | done | reopen>");
 }
 
 // ---------- utils ----------
@@ -438,9 +698,12 @@ switch (command) {
     console.log(commitLedger(rest.join(" ") || "factory: update ledger") ? "committed" : "nothing to commit");
     break;
   case "report":
-    report();
+    report(rest.includes("--json"));
+    break;
+  case "kaizen":
+    kaizen(rest);
     break;
   default:
-    console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 20).join("\n"));
+    console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 26).join("\n"));
     process.exit(command ? 1 : 0);
 }

@@ -37,11 +37,26 @@ if [[ -z "$problems" ]]; then
   exit 0
 fi
 
+# Record every block in the ticket's run record, through the CLI, so the
+# retro station can see what builders keep tripping over.
+ticket=$(grep -m1 -oE '^TICKET: [^ ]+' <<<"$message" | sed 's/^TICKET: //')
+log_block() {
+  [[ -z "$ticket" ]] && return 0
+  local cli
+  cli="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../scripts/cli.ts"
+  local data
+  data=$(jq -cn --argjson a "$1" --argjson g "$2" --arg p "$(head -c 600 <<<"$problems" | tr '\n' ' ')" \
+    '{attempt: $a, gaveUp: $g, problems: $p}')
+  (cd "$CLAUDE_PROJECT_DIR" && node --no-warnings=ExperimentalWarning "$cli" log "$ticket" gate "$data") >/dev/null 2>&1 || true
+}
+
 if (( blocks >= MAX_BLOCKS )); then
+  log_block "$blocks" true
   rm -f "$counter"
   exit 0
 fi
 
+log_block "$((blocks + 1))" false
 echo $((blocks + 1)) >"$counter"
 jq -n --arg r "Not done yet (gate attempt $((blocks + 1)) of $MAX_BLOCKS). $problems Fix this, commit, then finish with the required report." \
   '{decision: "block", reason: $r}'
