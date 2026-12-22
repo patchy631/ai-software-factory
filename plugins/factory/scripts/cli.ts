@@ -386,6 +386,8 @@ function signals(runs: RunRecord[]): Signal[] {
       const base = { ticket: r.ticket, at: e.at, stage: e.stage, ...(typeof e.round === "number" ? { round: e.round } : {}) };
       const text = (v: unknown) => (typeof v === "string" ? v : "");
       if (e.stage === "evaluate" && e.verdict === "FAIL") out.push({ ...base, detail: text(e.feedback) });
+      else if (e.stage === "review" && e.verdict === "FAIL") out.push({ ...base, detail: text(e.feedback) });
+      else if (e.stage === "review" && text(e.notes)) out.push({ ...base, stage: "review-minor", detail: text(e.notes) });
       else if (e.stage === "security" && e.verdict !== "PASS") out.push({ ...base, detail: `${e.verdict}: ${text(e.feedback)}` });
       else if (e.stage === "gate") out.push({ ...base, detail: text(e.problems) });
       else if (e.stage === "merge" && e.result !== "merged") out.push({ ...base, detail: `merge ${text(e.result)}` });
@@ -414,6 +416,7 @@ function report(asJson: boolean): void {
       outcome: r.outcome ?? "in progress",
       rounds: count(r, (e) => e.stage === "build"),
       evaluatorFails: count(r, (e) => e.stage === "evaluate" && e.verdict === "FAIL"),
+      reviewFails: count(r, (e) => e.stage === "review" && e.verdict === "FAIL"),
       securityFails: count(r, (e) => e.stage === "security" && e.verdict !== "PASS"),
       gateBlocks: count(r, (e) => e.stage === "gate"),
       mergeConflicts: count(r, (e) => e.stage === "merge" && e.result === "conflict"),
@@ -442,6 +445,7 @@ function report(asJson: boolean): void {
       outcome: r.outcome,
       rounds: r.rounds,
       "eval fails": r.evaluatorFails,
+      "review fails": r.reviewFails,
       "security fails": r.securityFails,
       "gate blocks": r.gateBlocks,
       "merge conflicts": r.mergeConflicts,

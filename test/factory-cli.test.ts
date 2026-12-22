@@ -47,8 +47,10 @@ before(() => {
       events: [
         event("build", { round: 1, branch: "b1" }),
         event("evaluate", { round: 1, verdict: "FAIL", feedback: "1. no data-testid on Save" }),
+        event("review", { round: 1, verdict: "FAIL", blocking: 1, minor: 0, feedback: "inline style in list.js", notes: "" }),
         event("build", { round: 2, branch: "b2" }),
         event("evaluate", { round: 2, verdict: "PASS", feedback: "" }),
+        event("review", { round: 2, verdict: "PASS", blocking: 0, minor: 1, feedback: "", notes: "fit: helper belongs in dom.js" }),
         event("security", { round: 2, verdict: "ESCALATE", feedback: "new endpoint has no auth" }),
         event("merge", { result: "conflict", branch: "b2" }),
         event("needs-human", { from: "reviewing", to: "needs-human", note: "security: auth decision" }),
@@ -64,6 +66,7 @@ describe("factory report --json", () => {
     const { rows, totals } = JSON.parse(ok("report", "--json"));
     assert.equal(rows[0].rounds, 2);
     assert.equal(rows[0].evaluatorFails, 1);
+    assert.equal(rows[0].reviewFails, 1);
     assert.equal(rows[0].securityFails, 1);
     assert.equal(rows[0].mergeConflicts, 1);
     assert.equal(rows[0].humanReason, "security: auth decision");
@@ -74,7 +77,7 @@ describe("factory report --json", () => {
     const { signals } = JSON.parse(ok("report", "--json"));
     assert.deepEqual(
       signals.map((s: { stage: string }) => s.stage),
-      ["evaluate", "security", "merge", "needs-human"],
+      ["evaluate", "review", "review-minor", "security", "merge", "needs-human"],
     );
     assert.equal(signals[0].round, 1);
     assert.match(signals[0].detail, /data-testid/);

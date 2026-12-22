@@ -1,5 +1,5 @@
 ---
-description: Runs the software factory line. Picks ready tickets, writes specs, builds them in parallel worktrees, inspects, reviews security, approves, and merges one at a time.
+description: Runs the software factory line. Picks ready tickets, writes specs, builds them in parallel worktrees, inspects, reviews code and security, approves, merges one at a time, and runs a retro.
 argument-hint: "[N | ticket-id]"
 allowed-tools: Bash(factory *)
 disable-model-invocation: true
@@ -14,9 +14,9 @@ what happened, and stop the line when something is wrong.
 Every ticket passes through these stations in order:
 
 ```
-ready -> spec -> build -> inspect -> security -> approve -> merge queue -> merged
-                   ^          |           |
-                   +-- FAIL --+-----------+   (fresh builder, at most maxRounds builds)
+ready -> spec -> build -> inspect -> code review -> security -> approve -> merge queue -> merged
+                   ^          |            |             |
+                   +-- FAIL --+------------+-------------+   (fresh builder, at most maxRounds builds)
 ```
 
 The deterministic steps go through the `factory` command (the factory CLI,
@@ -25,8 +25,9 @@ Read `factory/config.json` once at the start for `maxParallel` and `maxRounds`.
 If it does not exist, tell the user to run `/factory:init` and stop.
 
 The stations are this plugin's subagents: `factory:spec-writer`,
-`factory:builder`, `factory:evaluator`, `factory:security-reviewer`,
-`factory:approver` and, once per run, `factory:retro`.
+`factory:builder`, `factory:evaluator`, `factory:code-reviewer`,
+`factory:security-reviewer`, `factory:approver` and, once per run,
+`factory:retro`.
 
 ## Arguments: $ARGUMENTS
 
@@ -63,6 +64,8 @@ Spec (factory/specs/<id>.md):
 CONTINUE FROM: <branch from the previous round>
 Evaluator feedback to fix:            (after an inspection FAIL)
 <feedback>
+Code review feedback to fix:          (after a code review FAIL)
+<feedback>
 Security feedback to fix:             (after a security FAIL)
 <feedback>
 </if>
@@ -85,8 +88,19 @@ On FAIL:
   this ticket with a fresh builder, `CONTINUE FROM` its branch, and the feedback.
 - Otherwise `set <id> needs-human "failed inspection <maxRounds> times"`.
 
-### 5b. Security station (parallel)
-For each inspection PASS, launch one `factory:security-reviewer` per ticket in a
+### 5b. Code review station (parallel)
+For each inspection PASS, launch one `factory:code-reviewer` per ticket in a
+single message. Prompt: ticket id, spec path, branch, and worktree path.
+Record: `log <id> review '{"round":<r>,"verdict":"PASS|FAIL","blocking":<n>,"minor":<n>,"feedback":"<each blocking fix, one short clause, joined with \"; \">","notes":"<each minor finding as category: issue, joined with \"; \">"}'`
+
+- FAIL: treat it like an inspection FAIL. If this ticket has had fewer than
+  `maxRounds` builds, go back to step 4 with a fresh builder, `CONTINUE FROM`
+  its branch, and the feedback under "Code review feedback to fix:".
+  Otherwise `set <id> needs-human "failed code review: <short>"`.
+- PASS: go on to security. Keep the minor findings for the approver.
+
+### 5c. Security station (parallel)
+For each code review PASS, launch one `factory:security-reviewer` per ticket in a
 single message. Prompt: ticket id, spec path, branch, and worktree path.
 Record: `log <id> security '{"round":<r>,"verdict":"PASS|FAIL|ESCALATE","high":<n>,"medium":<n>,"low":<n>,"feedback":"<short>"}'`
 
@@ -97,12 +111,14 @@ Record: `log <id> security '{"round":<r>,"verdict":"PASS|FAIL|ESCALATE","high":<
 - ESCALATE: `set <id> needs-human "security: <the decision a person must make>"`.
 - PASS: go on to approval. Keep the low findings for the approver.
 
-A rework round after a security FAIL goes through inspection again before it
-comes back here: the fix must not break the spec.
+A rework round after any FAIL goes through every station again, in order
+(inspection, code review, security): a fix for one station must not break
+what an earlier one passed.
 
 ### 6. Approval gate
 For each security PASS, launch a `factory:approver` with the ticket id, branch,
-spec path, the evaluator's verdict, and the security reviewer's low findings.
+spec path, the evaluator's verdict, the code reviewer's minor findings, and
+the security reviewer's low findings.
 Record: `log <id> approve '{"decision":"MERGE|ESCALATE","reason":"<reason>"}'`
 - ESCALATE: `set <id> needs-human "<reason>"`.
 - MERGE: `set <id> approved`.
@@ -145,8 +161,8 @@ after that line: they keep costing rounds and are worth fixing first.
   agents, skills, hooks, config or `CLAUDE.md` go through a person.
 - Never edit product code. If something needs fixing, it goes back through a builder.
 - Never skip the evaluator. The builder does not grade its own work.
-- Never skip the security reviewer, and never send a ticket to approval
-  without a security PASS.
+- Never skip the code reviewer or the security reviewer, and never send a
+  ticket to approval without a PASS from both.
 - Never merge without an approver MERGE or a human `/factory:approve`.
 - When unsure, stop the line: set the ticket to `needs-human` with a reason. A
   stopped ticket costs a few minutes of a person's time. A wrong merge costs more.

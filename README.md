@@ -96,7 +96,10 @@ flowchart LR
   S --> B[Build<br/>builder in its own worktree]
   B --> I[Inspect<br/>evaluator]
   I -- "FAIL, rounds left" --> B
-  I -- PASS --> SR[Security<br/>security-reviewer]
+  I -- PASS --> CR[Code review<br/>code-reviewer]
+  CR -- "FAIL, rounds left" --> B
+  CR -- "FAIL, out of rounds" --> H
+  CR -- PASS --> SR[Security<br/>security-reviewer]
   SR -- "FAIL, rounds left" --> B
   SR -- "ESCALATE, or FAIL out of rounds" --> H
   SR -- PASS --> A[Approve<br/>approver]
@@ -122,6 +125,7 @@ that runs strictly one at a time.
 | Spec | [`spec-writer`](plugins/factory/agents/spec-writer.md) | opus | Only `factory/specs/<id>.md` | A spec with 3 to 6 acceptance criteria, each saying how it will be checked |
 | Build | [`builder`](plugins/factory/agents/builder.md) | sonnet | Its own worktree (`isolation: worktree`) | A commit on its branch and a fixed-format report |
 | Inspect | [`evaluator`](plugins/factory/agents/evaluator.md) | opus | Nothing (read-only) | A PASS or FAIL verdict as JSON, with evidence and numbered fixes |
+| Code review | [`code-reviewer`](plugins/factory/agents/code-reviewer.md) | opus | Nothing (read-only) | PASS or FAIL as JSON, with blocking and minor findings and numbered fixes |
 | Security | [`security-reviewer`](plugins/factory/agents/security-reviewer.md) | opus | Nothing (read-only) | PASS, FAIL or ESCALATE as JSON, with findings by severity and numbered fixes |
 | Approve | [`approver`](plugins/factory/agents/approver.md) | opus | Nothing (read-only) | MERGE or ESCALATE, with a one-sentence reason |
 | Retro (once per run) | [`retro`](plugins/factory/agents/retro.md) | opus | Nothing (read-only); the supervisor applies its decision with `factory kaizen` | At most one kaizen decision as JSON: none, add, seen or reopen |
@@ -206,6 +210,14 @@ A FAIL sends the ticket back to a fresh builder, which merges the previous
 branch and gets the feedback. After `maxRounds` builds (2 by default) the
 ticket goes to a person instead of looping.
 
+**Then two reviewers** read the diff on a PASS. The code reviewer checks it
+against `CLAUDE.md` and the existing code: conventions, duplication, where
+the logic lives, dead code, brittle tests. The security reviewer checks
+auth, input handling, secrets and data exposure. A blocking finding from
+either sends the ticket back to a builder like an evaluator FAIL, and the
+rework goes through every station again. All three share the same
+`maxRounds` budget.
+
 **5. The approver** runs `factory escalation-check <branch>`. If
 any hard rule fires, the answer is ESCALATE and the approver can't override
 it. Otherwise it reads the diff and escalates only if the change does
@@ -230,7 +242,8 @@ is cheaper and earlier than the one after it.
 | Edit check | After every `Write` or `Edit` by any agent | Whatever the `editChecks` in `factory/config.json` catch. Here: type errors in `.ts` files and syntax errors in `.js` files. Exit code 2 sends the error straight back to the agent that made the edit. | [`check-edit.sh`](plugins/factory/hooks/check-edit.sh) |
 | Stop cord | When a builder tries to finish | Uncommitted work, or the `check` command failing. The hook blocks the builder up to 3 times, then lets it stop with a failing report so the line escalates instead of looping. | [`builder-gate.sh`](plugins/factory/hooks/builder-gate.sh) |
 | Inspection | After every build | Criteria without real evidence, broken layout, removed features, weakened tests, unrelated changes | [`evaluator.md`](plugins/factory/agents/evaluator.md) |
-| Security review | After every inspection PASS | Missing auth or tenant checks, unvalidated input, secrets or personal data in code, logs or responses, tables without access control, fail-open or lock-out failure modes, CORS or rate limits wider than needed, risky new dependencies | [`security-reviewer.md`](plugins/factory/agents/security-reviewer.md) |
+| Code review | After every inspection PASS | Broken `CLAUDE.md` conventions, code that duplicates an existing helper, component or token, logic in the wrong layer, dead or debug code, brittle tests, needless size. Minor findings go to the approver and the retro instead of another round. | [`code-reviewer.md`](plugins/factory/agents/code-reviewer.md) |
+| Security review | After every code review PASS | Missing auth or tenant checks, unvalidated input, secrets or personal data in code, logs or responses, tables without access control, fail-open or lock-out failure modes, CORS or rate limits wider than needed, risky new dependencies | [`security-reviewer.md`](plugins/factory/agents/security-reviewer.md) |
 | Hard rules | Before approval | Changes to `alwaysEscalate` paths, deleted files, diffs over `maxDiffLines`, edited migrations, new migrations matching the destructive pattern (here `DROP`, `RENAME` or `DELETE`) | `escalationCheck` in [`cli.ts`](plugins/factory/scripts/cli.ts) |
 | Judgment | Before approval | Scope creep, data or security risk | [`approver.md`](plugins/factory/agents/approver.md) |
 | Merge queue | At merge | Two good branches that break each other | `merge` in [`cli.ts`](plugins/factory/scripts/cli.ts) |
@@ -361,7 +374,8 @@ itself, separate from the product backlog. The factory feeds it in two places:
 
 - **The retro station.** At the end of every `/factory:run`, the
   [`retro`](plugins/factory/agents/retro.md) agent reads `factory report --json`
-  (every evaluator and security FAIL, builder gate block, merge conflict,
+  (every evaluator, code review and security FAIL, the code reviewer's
+  minor findings, builder gate block, merge conflict,
   escalation and rejection, earlier runs included) and makes at most one
   decision. Most runs should produce `none`: a cause earns an item only if
   it is non-obvious, durable and material. A cause that matches an open item
@@ -638,7 +652,7 @@ flag every migration. Sending the whole folder to a person is simpler:
 The `model:` line at the top of each agent file in
 [`plugins/factory/agents/`](plugins/factory/agents/) picks its model. Builders use
 sonnet because they do the most work. The spec writer, evaluator, security
-reviewer, approver and retro use opus because their mistakes cost the most.
+reviewer, code reviewer, approver and retro use opus because their mistakes cost the most.
 
 `.claude/settings.json` sets `worktree.baseRef: "head"`, so new worktrees
 branch from your local `main`. That's what lets later tickets in a run build
@@ -670,7 +684,7 @@ need.
 | --- | --- |
 | `.claude-plugin/marketplace.json` | Makes this repository a plugin marketplace, so `claude plugin marketplace add patchy631/ai-software-factory` works |
 | `plugins/factory/` | The factory plugin |
-| `plugins/factory/agents/` | The stations: `spec-writer`, `builder`, `evaluator`, `security-reviewer`, `approver`, and `retro` at the end of each run |
+| `plugins/factory/agents/` | The stations: `spec-writer`, `builder`, `evaluator`, `code-reviewer`, `security-reviewer`, `approver`, and `retro` at the end of each run |
 | `plugins/factory/skills/` | `/factory:run` (the line supervisor), `board`, `approve`, `reject`, `add`, and `init`, which sets up a new repository |
 | `plugins/factory/hooks/` | `hooks.json` wires `check-edit.sh`, which checks every edit, and `builder-gate.sh`, which stops a builder from finishing with failing checks |
 | `plugins/factory/bin/factory` | Puts the CLI on Claude's PATH as `factory` |

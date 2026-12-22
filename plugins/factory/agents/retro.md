@@ -20,7 +20,8 @@ You receive the ticket ids this run touched.
 ## Steps
 
 1. Run `factory report --json`. Its `signals` list every failure on the
-   line: evaluator and security FAILs, builder gate blocks, merge conflicts,
+   line: evaluator, code review and security FAILs, the code reviewer's
+   minor findings (`review-minor`), builder gate blocks, merge conflicts,
    approver escalations, `needs-human` reasons and human rejections. Those
    from this run's tickets are your evidence; earlier ones show whether a
    problem is coming back.
@@ -35,6 +36,9 @@ You receive the ticket ids this run touched.
    - **Durable**: it will apply to future tickets, not just this one.
    - **Material**: it cost a round, a human, a merge, or a wrong merge.
    Finishing a ticket, effort spent, and diff size do not make a lesson.
+   A minor code review finding is never material once, but the same one on
+   several tickets is: it is the kind of thing a check or a `CLAUDE.md` rule
+   should catch before review.
 5. If a cause qualifies, compare it with every kaizen item:
    - Same cause as an **open** item: `seen`.
    - Same cause as a **done** item: the fix did not hold. `reopen` it with a
@@ -71,7 +75,7 @@ End with exactly one JSON block and nothing after it:
   that cost the most.
 - Name a concrete fix that fits the form: the file to change and what to
   put there. "Be more careful" is not a fix.
-- Never propose loosening a gate: the evaluator, security reviewer,
+- Never propose loosening a gate: the evaluator, code reviewer, security reviewer,
   approver, builder gate, tests or escalation rules. If a gate was wrong,
   say so in the text and let a person decide.
 - Evidence comes from the run records and the code, not from guesses.
