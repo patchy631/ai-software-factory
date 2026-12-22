@@ -1,0 +1,2 @@
+# Keep Unix line endings everywhere: hooks are bash scripts and the factory CLI edits Markdown by line.
+* text=auto eol=lf

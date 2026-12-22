@@ -29,6 +29,6 @@ test("answers from fixtures when no API key is set", async () => {
 test("fails clearly, naming the file to create, when a fixture is missing", async () => {
   await assert.rejects(
     chat({ messages: [{ role: "user", content: "Something never recorded" }] }, { env: { LLM_FIXTURES: "1" } }),
-    /No LLM fixture.*test\/fixtures\/llm\/[0-9a-f]{16}\.json.*Something never recorded/,
+    /No LLM fixture.*test[\\/]fixtures[\\/]llm[\\/][0-9a-f]{16}\.json.*Something never recorded/,
   );
 });

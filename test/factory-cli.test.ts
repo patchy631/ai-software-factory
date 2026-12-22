@@ -163,7 +163,7 @@ describe("builder gate", () => {
       execFileSync("git", ["init", "-q"], { cwd: worktree });
       writeFileSync(join(worktree, "dirty.txt"), "uncommitted");
       const input = JSON.stringify({ last_assistant_message: `TICKET: T-001\nWORKTREE: ${worktree}\n`, cwd: worktree });
-      const out = execFileSync(join(PLUGIN, "hooks", "builder-gate.sh"), {
+      const out = execFileSync("bash", [join(PLUGIN, "hooks", "builder-gate.sh")], {
         input,
         encoding: "utf8",
         env: { ...process.env, CLAUDE_PROJECT_DIR: repo },
