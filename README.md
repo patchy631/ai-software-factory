@@ -27,8 +27,8 @@
 
 A working AI software factory you can run on your laptop and install into
 your own codebase. Tickets go in one end. Specs, parallel builds, independent
-inspection, an approval gate and a merge queue happen in between. Tested code
-lands on `main` at the other end, and a person only looks at the tickets the
+inspection, code and security review, an approval gate and a merge queue happen
+in between. Tested code lands on `main` at the other end, and a person only looks at the tickets the
 line can't settle on its own.
 
 It's built from plain Claude Code parts: subagents, skills, two hooks, git
@@ -81,7 +81,7 @@ works for one or two changes at a time and stops there.
 
 A factory moves that checking into the line:
 
-- **Small jobs.** A spec writer, a builder, an evaluator and an approver each do one thing. A narrow prompt with narrow tools fails less often and fails in ways you can see.
+- **Small jobs.** A spec writer, a builder, an evaluator, a code reviewer, a security reviewer and an approver each do one thing. A narrow prompt with narrow tools fails less often and fails in ways you can see.
 - **Isolation.** Each builder gets its own git worktree and branch, so three tickets can build at the same time on one machine.
 - **Independent inspection.** The evaluator never saw the build. It reruns the tests, takes a screenshot of the app and checks every acceptance criterion against evidence it collected itself.
 - **Hard stop rules.** Code, not an agent's judgment, decides that a change touching a protected path, deleting a file or dropping a column goes to a person.
@@ -117,7 +117,7 @@ flowchart LR
 The `/factory:run` skill is the line supervisor. It runs in your main Claude Code
 session, starts the stations as subagents, passes each one exactly what it
 needs and records the result. It never writes product code. Spec, build,
-inspect and approve run in parallel across tickets. Merging is the one step
+inspect, code review, security and approve run in parallel across tickets. Merging is the one step
 that runs strictly one at a time.
 
 | Station | Agent | Model | What it may change | What it hands on |
@@ -317,7 +317,7 @@ Open Claude Code in the repo with the factory plugin loaded from
 ```
 claude --plugin-dir plugins/factory
 > /factory:board      # see the tickets and their status
-> /factory:run 1      # spec, build, inspect, approve and merge one ticket
+> /factory:run 1      # take one ticket through every station and merge it
 ```
 
 The line runs from your main checkout, so it must be on `main` with no
@@ -459,7 +459,7 @@ preparing your own repo:
 ## Bring the factory to your own codebase
 
 The factory ships as a Claude Code plugin. The plugin holds the parts that
-are the same in every repository: the four agents, the skills, the hooks and
+are the same in every repository: the seven agents, the skills, the hooks and
 the CLI. Your repository holds the parts that are yours: `factory/config.json`,
 the tickets, specs and run records, `CLAUDE.md`, and the permissions in
 `.claude/settings.json`. Setup is two install commands and `/factory:init`.
@@ -603,7 +603,8 @@ While you work on it, `claude --plugin-dir path/to/plugins/factory` loads
 your copy for one session without installing it.
 
 Inside the plugin, agents are named `factory:spec-writer`, `factory:builder`,
-`factory:evaluator` and `factory:approver`, and the stop-cord hook matches
+`factory:evaluator`, `factory:code-reviewer`, `factory:security-reviewer`,
+`factory:approver` and `factory:retro`, and the stop-cord hook matches
 `^(factory:)?builder$`. If you rename the plugin, update that matcher in
 `hooks/hooks.json` and the agent names in `skills/run/SKILL.md`.
 
@@ -662,7 +663,7 @@ need.
 
 ## Cost, limits and known issues
 
-- **Usage.** Every station is a Claude Code session or subagent, and they all draw from the same plan and usage limits. Three tickets in parallel means at least twelve agent sessions, more when a ticket goes back for rework. Headless runs record an estimated cost in `factory/runs/<id>.claude.json`, which `report` shows.
+- **Usage.** Every station is a Claude Code session or subagent, and they all draw from the same plan and usage limits. Each ticket that goes all the way through uses at least six agent sessions, so three in parallel means at least eighteen, plus one retro per run and more when a ticket goes back for rework. Headless runs record an estimated cost in `factory/runs/<id>.claude.json`, which `report` shows.
 - **Parallel e2e runs need separate ports.** Builders run `npm run e2e` at the same time in different worktrees. The Playwright config derives the app's port from the checkout path (or `E2E_PORT`), so each worktree gets its own. Do the same for any server your tests start in your own repo.
 - **Your machine has to be on.** The factory and the GitHub listener run locally.
 - **The evaluator checks against the spec.** A vague spec produces a vague check. Most bad merges trace back to a ticket or spec that didn't say what done meant.
