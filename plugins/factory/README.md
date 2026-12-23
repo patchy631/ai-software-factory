@@ -2,8 +2,8 @@
 
 A Claude Code plugin that runs an AI software factory in your repository:
 tickets go in, and specs, parallel builds in git worktrees, independent
-inspection, an approval gate and a merge queue happen in between. Tested code
-lands on your default branch, and a person only looks at the tickets the line
+inspection, code and security review, an approval gate and a merge queue happen
+in between. Tested code lands on your default branch, and a person only looks at the tickets the line
 can't settle on its own.
 
 The full guide is the [repository README](../../README.md).
@@ -23,7 +23,7 @@ Then, in Claude Code, run `/factory:init`.
 
 | Path | What it is |
 | --- | --- |
-| `agents/` | The stations: `factory:spec-writer`, `factory:builder`, `factory:evaluator`, `factory:security-reviewer`, `factory:approver` |
+| `agents/` | The stations: `factory:spec-writer`, `factory:builder`, `factory:evaluator`, `factory:code-reviewer`, `factory:security-reviewer`, `factory:approver`, and `factory:retro` at the end of each run |
 | `skills/` | `/factory:run`, `/factory:board`, `/factory:approve`, `/factory:reject`, `/factory:add`, `/factory:init` |
 | `hooks/` | The edit check (`PostToolUse`) and the builder's stop cord (`SubagentStop`) |
 | `bin/factory` | The CLI, on the PATH of Claude's Bash tool while the plugin is enabled |
