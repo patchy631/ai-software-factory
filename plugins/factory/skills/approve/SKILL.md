@@ -13,7 +13,8 @@ The `factory` command is the factory CLI. Run it from the repository root.
    the run record. If the ticket is not `needs-human` or has no build, say so
    and stop.
 2. Run `factory preflight`. If it fails, print the problems and stop.
-3. Run `factory set <id> approved "approved by human"`.
+3. Run `factory approve <id>`. It records the commit the person is accepting,
+   so if the branch changes afterwards it has to be approved again.
 4. Run `factory merge <id> <branch>`.
    - exit 0: merged.
    - exit 3 (merge conflict with the latest default branch): run
@@ -22,5 +23,7 @@ The `factory` command is the factory CLI. Run it from the repository root.
      and run `/factory:approve <id>` again.
    - exit 4 (checks fail after merging): run
      `factory set <id> needs-human "checks fail on main after merge"`.
+   - exit 5 (refused): run `factory set <id> needs-human "merge refused: <problems>"`
+     and print the problems.
 5. Run `factory commit-ledger "factory: <id> approved by human"` and print
    one line: `<id>  merged | needs human: <reason>`.

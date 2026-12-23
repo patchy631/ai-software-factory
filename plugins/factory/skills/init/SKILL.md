@@ -64,6 +64,11 @@ config.
   additive migrations then merge on their own, while edits to existing ones or
   destructive SQL escalate. Otherwise leave the key out and add the schema
   paths to `alwaysEscalate`.
+- **tests**: leave this out unless the project's tests live somewhere unusual.
+  By default, removing or rewriting an existing assertion or test case, or
+  skipping a test, escalates in the common layouts (`test/`, `e2e/`,
+  `*.test.*`, `*_test.*`, `test_*.py`). To change that, set `path` and
+  `protected`, both regular expressions.
 - **maxDiffLines**: keep 400 unless the user says otherwise.
 
 ## 4. Show the plan, then write it

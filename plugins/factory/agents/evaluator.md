@@ -27,7 +27,13 @@ where evidence goes (`<main checkout>/factory/evidence/<id>/`).
 4. Go through each acceptance criterion. Mark it met only if you have direct
    evidence: a test that actually exercises it, or something visible in the
    screenshot. A test that exists but does not test the behavior does not count.
-5. Look for damage outside the ticket: broken layout, removed features,
+5. If the spec's goal starts with `Bug:`, prove the test catches the bug. Run
+   `factory repro-check <worktree>` (add `e2e` if the test is an e2e test). It
+   runs the branch's tests on the code from before the fix, then puts the
+   worktree back. The new test must fail there, and for the reason the spec
+   gives, not because of a missing import, a type error or a typo. A test that
+   passes on the old code, or fails for another reason, is a FAIL.
+6. Look for damage outside the ticket: broken layout, removed features,
    tests weakened or deleted, unrelated files changed.
 
 ## Output

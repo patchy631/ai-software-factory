@@ -129,7 +129,7 @@ that runs strictly one at a time.
 | Security | [`security-reviewer`](plugins/factory/agents/security-reviewer.md) | opus | Nothing (read-only) | PASS, FAIL or ESCALATE as JSON, with findings by severity and numbered fixes |
 | Approve | [`approver`](plugins/factory/agents/approver.md) | opus | Nothing (read-only) | MERGE or ESCALATE, with a one-sentence reason |
 | Retro (once per run) | [`retro`](plugins/factory/agents/retro.md) | opus | Nothing (read-only); the supervisor applies its decision with `factory kaizen` | At most one kaizen decision as JSON: none, add, seen or reopen |
-| Merge | `factory merge` (the CLI) | none | `main` | A merge commit, or exit code 3 (conflict) or 4 (checks fail) |
+| Merge | `factory merge` (the CLI) | none | `main` | A merge commit, or exit code 3 (conflict), 4 (checks fail) or 5 (not approved for this commit) |
 | Supervise | [`/factory:run`](plugins/factory/skills/run/SKILL.md) | your session | `factory/`, only through the CLI | The board and a one-line result per ticket |
 
 ### One ticket, start to finish
@@ -224,7 +224,10 @@ it. Otherwise it reads the diff and escalates only if the change does
 something the spec didn't ask for, or touches stored data, security or
 anything hard to undo. It's told not to escalate over style or taste.
 
-**6. The merge queue** merges approved branches into `main` one at a time
+**6. The merge queue** first checks the approval itself: every station has to
+have passed the exact commit being merged, and the hard rules run again. If
+not, it refuses and the ticket goes to a person. It then merges approved
+branches into `main` one at a time
 with `--no-ff --no-commit`, runs the check command (`npm run check` here) on
 the result, and commits only if it passes. If another ticket merged first and the branches conflict,
 the ticket goes back for one more build on top of the new `main`.
@@ -244,8 +247,9 @@ is cheaper and earlier than the one after it.
 | Inspection | After every build | Criteria without real evidence, broken layout, removed features, weakened tests, unrelated changes | [`evaluator.md`](plugins/factory/agents/evaluator.md) |
 | Code review | After every inspection PASS | Broken `CLAUDE.md` conventions, code that duplicates an existing helper, component or token, logic in the wrong layer, dead or debug code, brittle tests, needless size. Minor findings go to the approver and the retro instead of another round. | [`code-reviewer.md`](plugins/factory/agents/code-reviewer.md) |
 | Security review | After every code review PASS | Missing auth or tenant checks, unvalidated input, secrets or personal data in code, logs or responses, tables without access control, fail-open or lock-out failure modes, CORS or rate limits wider than needed, risky new dependencies | [`security-reviewer.md`](plugins/factory/agents/security-reviewer.md) |
-| Hard rules | Before approval | Changes to `alwaysEscalate` paths, deleted files, diffs over `maxDiffLines`, edited migrations, new migrations matching the destructive pattern (here `DROP`, `RENAME` or `DELETE`) | `escalationCheck` in [`cli.ts`](plugins/factory/scripts/cli.ts) |
+| Hard rules | Before approval, and again at merge | Changes to `alwaysEscalate` paths, deleted files, existing assertions or test cases that were changed or removed, skipped tests, diffs over `maxDiffLines`, edited migrations, new migrations matching the destructive pattern (here `DROP`, `RENAME` or `DELETE`) | `escalationCheck` in [`cli.ts`](plugins/factory/scripts/cli.ts) |
 | Judgment | Before approval | Scope creep, data or security risk | [`approver.md`](plugins/factory/agents/approver.md) |
+| Merge gate | At merge | A ticket nobody approved, a station that never passed this build, a branch that changed after it was approved, a bug fix without a test | `mergeProblems` in [`cli.ts`](plugins/factory/scripts/cli.ts) |
 | Merge queue | At merge | Two good branches that break each other | `merge` in [`cli.ts`](plugins/factory/scripts/cli.ts) |
 
 Two more things matter as much as the agents:
@@ -271,7 +275,9 @@ the PATH as `factory`. In this repo, `npm run factory -- <command>` runs it too:
 | `add --title ... [--body ...]` | Files a new ticket with the next id |
 | `log <id> <stage> [json]` | Appends an event to `factory/runs/<id>.json` |
 | `escalation-check <branch>` | Applies the hard rules and prints `mustEscalate` with reasons |
-| `merge <id> <branch>` | The merge queue: merge, run checks on the result, commit or abort |
+| `repro-check <worktree> [check\|e2e]` | Runs a branch's tests on the code from before its change, then restores the worktree. A bug's new test has to fail there. |
+| `approve <id>` | Records that a person accepts a `needs-human` ticket at its branch's current commit. `/factory:approve` runs it. |
+| `merge <id> <branch>` | The merge queue: check the approval covers this commit, merge, run checks on the result, commit or abort |
 | `commit-ledger [message]` | Commits changes under `factory/` |
 | `report [--json]` | Yield numbers: merged, merged on the first build, sent to a human, gate blocks, merge conflicts, minutes and cost per ticket, and why tickets left the line. `--json` adds every failure signal, for the retro |
 | `kaizen list \| add \| seen \| done \| reopen` | Reads and updates the kaizen backlog, one item per line (see [Improving the factory](#improving-the-factory-kaizen)) |
@@ -359,12 +365,25 @@ ls factory/evidence/T-002/         # the evaluator's screenshot
 | `/factory:add "Export the list as CSV"` | Files a new ticket |
 | `/factory:init` | Sets the factory up in a repository, or re-checks an existing setup |
 
+### Fixing bugs
+
+File a bug with `/factory:add` and say what happens, how to trigger it and
+what should happen instead. The ticket gets `type: bug`, and the line treats
+it differently:
+
+1. The spec's first criterion is the reproduction.
+2. The builder commits a failing test before it touches the code.
+3. The evaluator runs that test on the old code and fails the ticket if it passes there.
+4. `factory merge` refuses a bug fix that comes without a test.
+
 ### Reviewing escalated tickets
 
 A ticket marked `needs-human` comes with a reason in its run record, for
 example `touches protected path package.json` or `failed inspection 2 times`.
 Read the branch diff and the evidence screenshot, then run
-`/factory:approve <id>` or `/factory:reject <id> <reason>`. Rejection reasons are worth writing carefully, because they become
+`/factory:approve <id>` or `/factory:reject <id> <reason>`. Your approval
+covers the branch as it is at that moment. If the branch changes afterwards,
+approve it again. Rejection reasons are worth writing carefully, because they become
 improvements to the factory.
 
 ### Improving the factory (kaizen)
@@ -626,6 +645,7 @@ Inside the plugin, agents are named `factory:spec-writer`, `factory:builder`,
 | `migrations.path` | `migrations/` | Where schema migrations live. Leave out `migrations` if your project has none. |
 | `migrations.destructive` | `\b(DROP\|RENAME\|DELETE)\b` | A regular expression. A new migration that matches it goes to a person. |
 | `alwaysEscalate` | `.claude/`, `.claude-plugin/`, `plugins/`, `factory/`, `package.json`, `package-lock.json` | Path prefixes that always go to a person |
+| `tests.path`, `tests.protected` | not set (built-in defaults) | Regular expressions: which files are tests, and which of their lines can't be removed or rewritten without a person. The defaults cover the common test layouts and assertion styles. |
 | `maxDiffLines` | `400` | Diffs larger than this go to a person |
 
 For comparison, a small Python project with a `Makefile`, Alembic
@@ -666,6 +686,7 @@ need.
 - **Usage.** Every station is a Claude Code session or subagent, and they all draw from the same plan and usage limits. Each ticket that goes all the way through uses at least six agent sessions, so three in parallel means at least eighteen, plus one retro per run and more when a ticket goes back for rework. Headless runs record an estimated cost in `factory/runs/<id>.claude.json`, which `report` shows.
 - **Parallel e2e runs need separate ports.** Builders run `npm run e2e` at the same time in different worktrees. The Playwright config derives the app's port from the checkout path (or `E2E_PORT`), so each worktree gets its own. Do the same for any server your tests start in your own repo.
 - **Your machine has to be on.** The factory and the GitHub listener run locally.
+- **The gates guard against mistakes, not a hostile agent.** The merge gate trusts the run record, and any agent that can run the `factory` command can write verdicts to it. Review what you push from `main`.
 - **The evaluator checks against the spec.** A vague spec produces a vague check. Most bad merges trace back to a ticket or spec that didn't say what done meant.
 
 ## Troubleshooting

@@ -19,7 +19,10 @@ include them in your reason so the person who approves sees them.
 ## Steps
 
 1. Run `factory escalation-check <branch>`. If `mustEscalate`
-   is true, the answer is ESCALATE. These rules are not yours to override.
+   is true, the answer is ESCALATE. These rules are not yours to override:
+   `factory merge` applies them again and refuses the branch.
+   When a reason is a changed or skipped test, say in your reason what the
+   test checked before and whether the spec asked for that change.
 2. Otherwise read the diff (`git diff <default branch>...<branch>`) and the spec.
 3. ESCALATE only if one of these is true:
    - the spec says "Needs human: yes"
