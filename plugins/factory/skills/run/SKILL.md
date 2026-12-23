@@ -73,6 +73,7 @@ Security feedback to fix:             (after a security FAIL)
 
 From each builder's report, record the branch and worktree:
 `factory log <id> build '{"round":<r>,"branch":"<b>","worktree":"<w>"}'`
+(the CLI adds the branch's commit, and only that commit can merge without a person)
 If a report says check or e2e failed, treat it as an inspection FAIL with the
 report as feedback.
 
@@ -132,6 +133,11 @@ Merge approved tickets one by one, never in parallel:
   `CONTINUE FROM: <branch>` and the feedback "Merge conflict with the latest
   main. Merge main, resolve, re-run checks." Otherwise `set <id> needs-human`.
 - exit 4 (checks fail after merging): `set <id> needs-human "checks fail on main after merge"`.
+- exit 5 (refused): the approval does not cover this branch as it is now, for
+  example a station never passed this build, the branch moved, or a hard rule
+  applies. If a station was skipped, run it on the current build and approve
+  again. Otherwise `set <id> needs-human "merge refused: <problems>"`. Never
+  log a verdict a station did not give.
 
 ### 8. Retro (once per run)
 Launch one `factory:retro` with the ids of every ticket this run touched,
@@ -164,5 +170,7 @@ after that line: they keep costing rounds and are worth fixing first.
 - Never skip the code reviewer or the security reviewer, and never send a
   ticket to approval without a PASS from both.
 - Never merge without an approver MERGE or a human `/factory:approve`.
+  `factory merge` checks this against the run record. `factory approve` is
+  the person's command: never run it yourself.
 - When unsure, stop the line: set the ticket to `needs-human` with a reason. A
   stopped ticket costs a few minutes of a person's time. A wrong merge costs more.

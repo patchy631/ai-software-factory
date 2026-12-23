@@ -13,7 +13,13 @@
 //   add --title <t> [--body <b>] [--body-file <f>] [--source <s>] [--type <t>]
 //   log <id> <stage> [json]         append an event to the ticket's run record
 //   escalation-check <branch>       hard rules the approver must respect (JSON)
-//   merge <id> <branch>             merge one approved branch (the merge queue)
+//   approve <id>                    a person accepts a needs-human ticket at its branch's
+//                                   current commit (only /factory:approve runs this)
+//   repro-check <worktree> [check|e2e]
+//                                   run a branch's tests on the code from before its
+//                                   change; a bug's new test has to fail there (JSON)
+//   merge <id> <branch>             merge one approved branch (the merge queue); refuses
+//                                   (exit 5) if the approval does not cover this commit
 //   commit-ledger [message]         commit changes under factory/
 //   report [--json]                 yield, rework and escalation numbers; --json adds
 //                                   the failure signals the retro station reads
@@ -58,6 +64,8 @@ interface Config {
   alwaysEscalate: string[];
   maxDiffLines: number;
   migrations?: { path: string; destructive: string };
+  /** Regular expressions: which files are tests, and which removed lines weaken one. */
+  tests?: { path?: string; protected?: string };
 }
 
 interface Ticket {
@@ -175,7 +183,7 @@ function appendEvent(t: Ticket, stage: string, data: Record<string, unknown> = {
 
 function git(args: string[], opts: { allowFail?: boolean } = {}): { ok: boolean; out: string } {
   try {
-    const out = execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+    const out = execFileSync("git", args, { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
     return { ok: true, out: out.trimEnd() };
   } catch (err) {
     if (!opts.allowFail) throw err;
@@ -195,6 +203,15 @@ function commitLedger(message: string): boolean {
   if (staged.ok) return false;
   git(["commit", "-m", message, "--no-verify"]);
   return true;
+}
+
+function headOf(ref: string): string | undefined {
+  const r = git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { allowFail: true });
+  return r.ok ? r.out : undefined;
+}
+
+function lastBuild(run: RunRecord): RunEvent | undefined {
+  return run.events.findLast((e) => e.stage === "build");
 }
 
 // ---------- commands ----------
@@ -252,7 +269,15 @@ function setStatus(id: string, status: string, note?: string): void {
   const from = t.status;
   t.status = status as Status;
   writeTicket(t);
-  appendEvent(t, status === "needs-human" ? "needs-human" : "status", { from, to: status, ...(note ? { note } : {}) });
+  // An approval covers one commit, so the merge queue can tell if the branch moved.
+  const branch = status === "approved" ? lastBuild(readRun(t))?.branch : undefined;
+  const commit = typeof branch === "string" ? headOf(branch) : undefined;
+  appendEvent(t, status === "needs-human" ? "needs-human" : "status", {
+    from,
+    to: status,
+    ...(commit ? { commit } : {}),
+    ...(note ? { note } : {}),
+  });
   console.log(`${id}: ${from} -> ${status}`);
 }
 
@@ -287,30 +312,99 @@ function add(argv: string[]): void {
   console.log(id);
 }
 
+// A person's decision, recorded with the commit they looked at.
+function approve(id: string): void {
+  const t = getTicket(id);
+  if (t.status !== "needs-human") fail(`${id} is ${t.status}; only a needs-human ticket can be approved`);
+  const branch = lastBuild(readRun(t))?.branch;
+  if (typeof branch !== "string") fail(`${id} has no build to approve`);
+  const commit = headOf(branch);
+  if (!commit) fail(`branch ${branch} of ${id} does not exist`);
+  t.status = "approved";
+  writeTicket(t);
+  appendEvent(t, "status", { from: "needs-human", to: "approved", by: "human", commit, note: "approved by human" });
+  console.log(JSON.stringify({ id, branch, commit }));
+}
+
+// Events the merge queue trusts, so only the commands that own them write them.
+const OWNED_STAGES = ["status", "needs-human", "merge"];
+
 function log(id: string, stage: string, json?: string): void {
+  if (OWNED_STAGES.includes(stage)) fail(`"${stage}" events are written by set, approve and merge, not log`);
   const data = json ? (JSON.parse(json) as Record<string, unknown>) : {};
+  if (stage === "build") {
+    const commit = typeof data.branch === "string" ? headOf(data.branch) : undefined;
+    if (commit) data.commit = commit;
+    else delete data.commit;
+  }
   appendEvent(getTicket(id), stage, data);
   console.log(`${id}: logged ${stage}`);
 }
 
-function escalationCheck(branch: string): void {
-  const base = config.defaultBranch;
-  const files = git(["diff", "--name-status", `${base}...${branch}`]).out.split("\n").filter(Boolean);
-  const numstat = git(["diff", "--numstat", `${base}...${branch}`]).out.split("\n").filter(Boolean);
-  const lines = numstat.reduce((sum, row) => {
+function escalation(branch: string): { files: number; diffLines: number; reasons: string[] } {
+  const range = `${config.defaultBranch}...${branch}`;
+  const diff = (flag: string) => git(["-c", "core.quotePath=false", "diff", flag, range]).out.split("\n").filter(Boolean);
+  const files = diff("--name-status");
+  const lines = diff("--numstat").reduce((sum, row) => {
     const [a, d] = row.split("\t");
     return sum + (Number(a) || 0) + (Number(d) || 0);
   }, 0);
   const reasons: string[] = [];
   for (const row of files) {
-    const [kind, path] = row.split("\t");
-    if (kind.startsWith("D")) reasons.push(`deletes ${path}`);
-    const hit = config.alwaysEscalate.find((p) => path === p || path.startsWith(p));
-    if (hit) reasons.push(`touches protected path ${path}`);
+    // A rename has two paths, and either one can be protected.
+    const [kind, ...paths] = row.split("\t");
+    if (kind.startsWith("D")) reasons.push(`deletes ${paths[0]}`);
+    for (const path of paths) {
+      const hit = config.alwaysEscalate.find((p) => path === p || path.startsWith(p));
+      if (hit) reasons.push(`touches protected path ${path}`);
+    }
+    const path = paths[0];
     if (config.migrations && path.startsWith(config.migrations.path)) reasons.push(...migrationRisks(kind, path, branch));
   }
+  reasons.push(...testRisks(range));
   if (lines > config.maxDiffLines) reasons.push(`diff is ${lines} lines (limit ${config.maxDiffLines})`);
-  console.log(JSON.stringify({ branch, files: files.length, diffLines: lines, mustEscalate: reasons.length > 0, reasons }, null, 2));
+  return { files: files.length, diffLines: lines, reasons };
+}
+
+function escalationCheck(branch: string): void {
+  const { files, diffLines, reasons } = escalation(branch);
+  console.log(JSON.stringify({ branch, files, diffLines, mustEscalate: reasons.length > 0, reasons }, null, 2));
+}
+
+const TEST_PATH = String.raw`^(?!.*(/fixtures?/|\.snap$)).*((^|/)(tests?|e2e|__tests__)/|\.(test|spec)\.\w+$|_test\.\w+$|(^|/)test_[^/]*\.py$)`;
+const TEST_PROTECTED = String.raw`\b(assert\w*|expect\w*|it|test|describe|should)\b\s*[.(]|\bassert\s|\bdef test_|\bfunc Test|#\[test\]`;
+const TEST_SKIPPED = /\b(it|test|describe)\.(skip|only|todo|fixme)\b|\bx(it|describe|test)\(|@pytest\.mark\.(skip|xfail)|@unittest\.skip|#\[ignore\]|\bt\.Skip\(/;
+
+function isTest(path: string): boolean {
+  return new RegExp(config.tests?.path ?? TEST_PATH).test(path);
+}
+
+// Adding tests is free. Removing or rewriting an assertion or a test case that
+// already exists, or switching a test off, can hide a broken change, so a
+// person decides. Lines that only moved or were re-indented don't count.
+function testRisks(range: string): string[] {
+  const isProtected = new RegExp(config.tests?.protected ?? TEST_PROTECTED);
+  const out = git(["-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "-U0", "--src-prefix=a/", "--dst-prefix=b/", range]).out;
+  const reasons: string[] = [];
+  for (const file of out.split(/^diff --git /m).slice(1)) {
+    const start = file.search(/^@@ /m);
+    if (start < 0) continue;
+    const path = file.slice(0, start).match(/^\+\+\+ b\/(.+?)\t?$/m)?.[1];
+    if (!path || !isTest(path)) continue; // a deleted file is already a reason of its own
+    const body = file.slice(start).split("\n");
+    const changed = (sign: string) => body.filter((l) => l.startsWith(sign)).map((l) => l.slice(1).replace(/\s+/g, " ").trim());
+    const added = changed("+");
+    const skipped = added.filter((l) => TEST_SKIPPED.test(l)).length;
+    const unmatched = [...added];
+    const removed = changed("-").filter((l) => {
+      const i = unmatched.indexOf(l);
+      if (i >= 0) unmatched.splice(i, 1);
+      return i < 0 && isProtected.test(l);
+    });
+    if (removed.length) reasons.push(`changes or removes ${removed.length} existing test line(s) in ${path}`);
+    if (skipped) reasons.push(`skips or narrows tests in ${path}`);
+  }
+  return reasons;
 }
 
 // A new migration that only adds things can merge without a human. Editing a
@@ -324,10 +418,86 @@ function migrationRisks(kind: string, path: string, branch: string): string[] {
   return word ? [`migration ${path} contains ${word.toUpperCase()}`] : [];
 }
 
+// Runs only the configured commands, so it grants no more than the project
+// already allows, and always puts the worktree back.
+function reproCheck(worktree: string | undefined, suite = "check"): void {
+  if (!worktree || !existsSync(worktree)) fail("repro-check needs an existing worktree path");
+  if (suite !== "check" && suite !== "e2e") fail('repro-check runs "check" or "e2e"');
+  const at = (...args: string[]) =>
+    execFileSync("git", ["-c", "core.quotePath=false", ...args], { cwd: worktree, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trimEnd();
+  if (at("rev-parse", "--git-dir") === at("rev-parse", "--git-common-dir")) fail("repro-check runs in a builder's worktree, not the main checkout");
+  const branch = at("branch", "--show-current");
+  if (!branch) fail(`${worktree} is not on a branch`);
+  if (at("status", "--porcelain", "--", ".", ":!.factory")) fail(`${worktree} has uncommitted changes`);
+  const base = at("merge-base", config.defaultBranch, "HEAD");
+  const tests = at("diff", "--name-only", "--diff-filter=d", base, "HEAD").split("\n").filter((p) => p && isTest(p));
+  if (!tests.length) fail(`${branch} adds or changes no test`);
+
+  let failed = false;
+  let output = "";
+  try {
+    at("checkout", "--quiet", "--detach", base);
+    at("checkout", "--quiet", branch, "--", ...tests);
+    try {
+      output = execSync(config.commands[suite], { cwd: worktree, encoding: "utf8", stdio: "pipe", maxBuffer: 256 * 1024 * 1024 });
+    } catch (err) {
+      failed = true;
+      const e = err as { stdout?: string; stderr?: string };
+      output = `${e.stdout ?? ""}${e.stderr ?? ""}`;
+    }
+  } finally {
+    at("checkout", "--quiet", "--force", branch);
+  }
+  console.log(JSON.stringify({ branch, base: base.slice(0, 7), tests, failsOnOldCode: failed, output: output.split("\n").slice(-60).join("\n") }, null, 2));
+}
+
+// Why this branch may not merge as this ticket. Empty means it may. A person's
+// approval covers the commit they approved. Without one, every station has to
+// have passed this exact commit and no hard rule may apply.
+function mergeProblems(t: Ticket, branch: string): string[] {
+  if (t.status !== "approved") return [`ticket is ${t.status}, not approved`];
+  const head = headOf(branch);
+  if (!head) return [`branch ${branch} does not exist`];
+  const { events } = readRun(t);
+  const build = events.findLastIndex((e) => e.stage === "build");
+  if (build < 0) return ["no build is recorded"];
+  if (events[build].branch !== branch) return [`the last build is on ${events[build].branch}, not ${branch}`];
+
+  const approval = events.findLast((e) => e.stage === "status" && e.to === "approved");
+  if (approval?.commit !== head) return ["the branch is not at the commit that was approved"];
+  if (approval.by === "human") return [];
+
+  const problems: string[] = [];
+  if (events[build].commit !== head) problems.push("the branch changed after it was built");
+  const round = events.slice(build + 1);
+  for (const [stage, key, want] of [
+    ["evaluate", "verdict", "PASS"],
+    ["review", "verdict", "PASS"],
+    ["security", "verdict", "PASS"],
+    ["approve", "decision", "MERGE"],
+  ]) {
+    const got = round.findLast((e) => e.stage === stage)?.[key];
+    if (got !== want) problems.push(`${stage} is ${got ?? "missing"} for this build, needs ${want}`);
+  }
+  if (t.type === "bug") {
+    const paths = git(["-c", "core.quotePath=false", "diff", "--name-only", "--diff-filter=d", `${config.defaultBranch}...${head}`]).out.split("\n");
+    if (!paths.some(isTest)) problems.push("a bug fix needs a test that reproduces the bug");
+  }
+  problems.push(...escalation(head).reasons.map((r) => `needs a person: ${r}`));
+  return problems;
+}
+
 function merge(id: string, branch: string): void {
   const t = getTicket(id);
   const current = git(["branch", "--show-current"]).out;
   if (current !== config.defaultBranch) fail(`merge must run on ${config.defaultBranch}, not ${current}`);
+  const problems = mergeProblems(t, branch);
+  if (problems.length) {
+    appendEvent(t, "merge", { result: "refused", branch, problems: problems.join("; ") });
+    commitLedger(`factory: ${id} merge refused`);
+    console.log(JSON.stringify({ id, result: "refused", problems }, null, 2));
+    process.exit(5);
+  }
   commitLedger(`factory: ledger before merging ${id}`);
   const dirty = dirtyOutsideFactory();
   if (dirty.length) fail(`main checkout has uncommitted changes: ${dirty.join(", ")}`);
@@ -390,7 +560,7 @@ function signals(runs: RunRecord[]): Signal[] {
       else if (e.stage === "review" && text(e.notes)) out.push({ ...base, stage: "review-minor", detail: text(e.notes) });
       else if (e.stage === "security" && e.verdict !== "PASS") out.push({ ...base, detail: `${e.verdict}: ${text(e.feedback)}` });
       else if (e.stage === "gate") out.push({ ...base, detail: text(e.problems) });
-      else if (e.stage === "merge" && e.result !== "merged") out.push({ ...base, detail: `merge ${text(e.result)}` });
+      else if (e.stage === "merge" && e.result !== "merged") out.push({ ...base, detail: [`merge ${text(e.result)}`, text(e.problems)].filter(Boolean).join(": ") });
       else if (e.stage === "approve" && e.decision === "ESCALATE") out.push({ ...base, detail: text(e.reason) });
       else if (e.stage === "needs-human") out.push({ ...base, detail: text(e.note) });
       else if (e.stage === "status" && e.to === "rejected") out.push({ ...base, stage: "rejected", detail: text(e.note) });
@@ -691,6 +861,12 @@ switch (command) {
   case "escalation-check":
     escalationCheck(rest[0]);
     break;
+  case "approve":
+    approve(rest[0]);
+    break;
+  case "repro-check":
+    reproCheck(rest[0], rest[1]);
+    break;
   case "merge":
     merge(rest[0], rest[1]);
     break;
@@ -704,6 +880,6 @@ switch (command) {
     kaizen(rest);
     break;
   default:
-    console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(0, 26).join("\n"));
+    console.log(readFileSync(new URL(import.meta.url), "utf8").split("\nimport ")[0]);
     process.exit(command ? 1 : 0);
 }
